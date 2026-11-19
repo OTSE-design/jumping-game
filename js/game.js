@@ -1,5 +1,6 @@
 import { CONFIG as C, LEVELS, SPRITES, COLORS } from './config.js';
 import { buildLevel } from './level.js';
+import { drawPlatform, drawCoin, drawBackground } from './art.js';
 import { t, toggleLang, applyI18n } from './i18n.js';
 import { sfx, unlockAudio, isMuted, toggleMuted } from './audio.js';
 import { track, sourceParams } from './analytics.js';
@@ -129,7 +130,7 @@ function progress() {
 }
 
 function updateHud() {
-  hudCoins.textContent = `● ${coinsTaken}`;
+  hudCoins.textContent = String(coinsTaken);
   hudProgress.style.transform = `scaleY(${progress()})`;
 }
 
@@ -324,108 +325,7 @@ function land(pl) {
   }
 }
 
-// ---------- Малювання ----------
-function roundRect(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function drawPlatform(pl) {
-  const spriteKey = { normal: 'platform', moving: 'platformMoving', break: 'platformBreak' }[pl.type];
-  if (spriteKey && images[spriteKey]) {
-    ctx.drawImage(images[spriteKey], pl.x, pl.y, pl.w, pl.h);
-  } else if (pl.type === 'finish') {
-    ctx.fillStyle = COLORS.finish;
-    ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
-    // шаховий фініш
-    ctx.fillStyle = '#fff';
-    for (let i = 0; i < pl.w / 12; i++) if (i % 2) ctx.fillRect(i * 12, pl.y, 12, 6);
-    ctx.font = 'bold 22px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🏁', C.VIEW_W / 2, pl.y - 10);
-  } else if (pl.type === 'ground') {
-    ctx.fillStyle = COLORS.ground;
-    ctx.fillRect(pl.x, pl.y, pl.w, 400);
-    ctx.fillStyle = COLORS.platform;
-    ctx.fillRect(pl.x, pl.y, pl.w, 8);
-  } else {
-    ctx.save();
-    if (pl.broken) {
-      ctx.globalAlpha = 0.6;
-    }
-    ctx.fillStyle = COLORS[pl.type === 'moving' ? 'platformMoving' : pl.type === 'break' ? 'platformBreak' : 'platform'];
-    roundRect(pl.x, pl.y, pl.w, pl.h, 7);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    roundRect(pl.x + 4, pl.y + 2, pl.w - 8, 4, 2);
-    ctx.fill();
-    if (pl.type === 'break') {
-      // тріщини — щоб відрізнялась не лише кольором (ui-ux: не лише колір)
-      ctx.strokeStyle = 'rgba(60,30,10,0.8)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(pl.x + pl.w * 0.3, pl.y);
-      ctx.lineTo(pl.x + pl.w * 0.38, pl.y + pl.h * 0.5);
-      ctx.lineTo(pl.x + pl.w * 0.3, pl.y + pl.h);
-      ctx.moveTo(pl.x + pl.w * 0.68, pl.y);
-      ctx.lineTo(pl.x + pl.w * 0.62, pl.y + pl.h * 0.6);
-      ctx.stroke();
-    }
-    if (pl.type === 'moving') {
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      ctx.font = 'bold 10px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('◀ ▶', pl.x + pl.w / 2, pl.y + pl.h - 3);
-    }
-    ctx.restore();
-  }
-
-  if (pl.spring) {
-    const s = pl.spring;
-    const sx = pl.x + s.ox;
-    const ext = s.t > 0 ? 16 : 8;
-    if (images.spring) {
-      ctx.drawImage(images.spring, sx, pl.y - ext, s.w, ext);
-    } else {
-      ctx.strokeStyle = COLORS.spring;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      const coils = 3;
-      for (let i = 0; i <= coils * 2; i++) {
-        const yy = pl.y - (ext * i) / (coils * 2);
-        const xx = i % 2 ? sx + s.w : sx;
-        i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy);
-      }
-      ctx.stroke();
-      ctx.fillStyle = '#5f6b78';
-      ctx.fillRect(sx - 2, pl.y - ext - 3, s.w + 4, 4);
-    }
-  }
-}
-
-function drawCoin(c) {
-  const bob = Math.sin(time * 4 + c.x) * 3;
-  if (images.coin) {
-    ctx.drawImage(images.coin, c.x - C.COIN_R, c.y - C.COIN_R + bob, C.COIN_R * 2, C.COIN_R * 2);
-    return;
-  }
-  ctx.fillStyle = COLORS.coinDark;
-  ctx.beginPath();
-  ctx.arc(c.x, c.y + bob + 1.5, C.COIN_R, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = COLORS.coin;
-  ctx.beginPath();
-  ctx.arc(c.x, c.y + bob, C.COIN_R, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  ctx.fillRect(c.x - 2, c.y + bob - 6, 4, 12);
-}
-
+// ---------- Малювання (див. js/art.js) ----------
 function drawPlayerAt(x) {
   const p = player;
   // Сквош/стрейч-"поп" після приземлення (game-feel): 0.18 с, з відскоком
@@ -439,43 +339,22 @@ function drawPlayerAt(x) {
   ctx.translate(x + p.w / 2, p.y + p.h);
   ctx.scale(sx * p.face, sy);
   if (images.player) {
-    ctx.drawImage(images.player, -p.w / 2, -p.h, p.w, p.h);
+    // спрайт ширший за хітбокс (хутро), низ спрайта = низ хітбокса
+    const ih = C.PLAYER_DRAW_H;
+    const iw = (images.player.width / images.player.height) * ih;
+    ctx.drawImage(images.player, -iw / 2, -ih + 3, iw, ih);
   } else {
-    ctx.fillStyle = COLORS.playerDark;
-    roundRect(-p.w / 2, -p.h + 2, p.w, p.h - 2, 12);
-    ctx.fill();
-    ctx.fillStyle = COLORS.player;
-    roundRect(-p.w / 2, -p.h, p.w, p.h - 4, 12);
-    ctx.fill();
-    // очі дивляться в бік руху
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(2, -p.h + 14, 6, 0, Math.PI * 2);
-    ctx.arc(14, -p.h + 14, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#1b1b1b';
-    ctx.beginPath();
-    ctx.arc(4, -p.h + 15, 3, 0, Math.PI * 2);
-    ctx.arc(16, -p.h + 15, 3, 0, Math.PI * 2);
-    ctx.fill();
-    // ніжки
-    ctx.fillStyle = COLORS.playerDark;
-    ctx.fillRect(-12, -4, 7, 4);
-    ctx.fillRect(5, -4, 7, 4);
+    ctx.fillStyle = COLORS.fur;
+    ctx.fillRect(-p.w / 2, -p.h, p.w, p.h);
   }
   ctx.restore();
 }
 
 function render() {
   const dpr = canvas.width / canvas.clientWidth;
-  const def = LEVELS[levelIndex];
-
-  // Фон
+  // Фон — чистий білий, як на референсі
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  g.addColorStop(0, def.sky[0]);
-  g.addColorStop(1, def.sky[1]);
-  ctx.fillStyle = g;
+  ctx.fillStyle = COLORS.paper;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   // Тряска камери — лише зсув, фізику не чіпає (game-feel)
@@ -489,35 +368,24 @@ function render() {
 
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * scale * dpr, (oy - camY) * scale * dpr);
 
-  // Сітка "в клітинку" з паралаксом
-  ctx.strokeStyle = COLORS.grid;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  const step = 24;
-  const top = Math.floor(camY / step) * step;
-  for (let y = top; y < camY + viewH + step; y += step) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(C.VIEW_W, y);
-  }
-  for (let x = 0; x <= C.VIEW_W; x += step) {
-    ctx.moveTo(x, camY);
-    ctx.lineTo(x, camY + viewH);
-  }
-  ctx.stroke();
+  drawBackground(ctx, camY, viewH, C.VIEW_W);
 
   const minY = camY - 60;
   const maxY = camY + viewH + 60;
-  for (const pl of level.platforms) {
-    if (pl.y > minY && pl.y < maxY) drawPlatform(pl);
-  }
+  level.platforms.forEach((pl, i) => {
+    if (pl.y > minY - 60 && pl.y < maxY) drawPlatform(ctx, pl, i);
+  });
   for (const c of level.coins) {
-    if (!c.taken && c.y > minY && c.y < maxY) drawCoin(c);
+    if (!c.taken && c.y > minY && c.y < maxY) drawCoin(ctx, c, time);
   }
 
   drawPlayerAt(player.x);
   // біля країв малюємо "копію", щоб загортання виглядало плавно
-  if (player.x < 0) drawPlayerAt(player.x + C.VIEW_W);
-  if (player.x + player.w > C.VIEW_W) drawPlayerAt(player.x - C.VIEW_W);
+  // спрайт ширший за хітбокс — враховуємо його реальну ширину
+  const half = images.player ? ((images.player.width / images.player.height) * C.PLAYER_DRAW_H) / 2 : player.w / 2;
+  const cx = player.x + player.w / 2;
+  if (cx - half < 0) drawPlayerAt(player.x + C.VIEW_W);
+  if (cx + half > C.VIEW_W) drawPlayerAt(player.x - C.VIEW_W);
 }
 
 // ---------- Розмір екрана ----------

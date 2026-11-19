@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#bfe9ff">
+  <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Стрибай!</title>
@@ -12,6 +12,7 @@
   <meta property="og:title" content="Стрибай!">
   <meta property="og:description" content="Пройди 3 рівні — отримай приз">
   <meta property="og:image" content="assets/og.png">
+  <link rel="preload" href="assets/player.png" as="image">
   <link rel="stylesheet" href="css/style.css">
 
   <!-- Аналітика: розкоментуйте та вставте свій ID. Події надсилає js/analytics.js.
@@ -40,6 +41,7 @@
     <!-- Меню -->
     <section id="screen-menu" class="screen">
       <div class="panel">
+        <img class="hero" src="assets/player.png" alt="" width="195" height="220">
         <h1 data-i18n="title"></h1>
         <p class="sub" data-i18n="subtitle"></p>
         <button id="btn-play" class="btn btn-big" data-i18n="play"></button>

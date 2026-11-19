@@ -18,6 +18,7 @@ export const CONFIG = {
 
   PLAYER_W: 40,
   PLAYER_H: 40,
+  PLAYER_DRAW_H: 62,      // висота спрайта персонажа (хутро ширше за хітбокс)
   FOOT_INSET: 7,          // наскільки "вужчі" ноги за спрайт (щоб не чіплятися краєм)
   PLATFORM_W: 72,
   PLATFORM_H: 14,
@@ -34,47 +35,37 @@ export const LEVELS = [
     gapMin: 70, gapMax: 115,
     movingChance: 0, movingSpeed: 0,
     breakChance: 0, springChance: 0.06, coinChance: 0.35,
-    sky: ['#bfe9ff', '#eaf8ff'],
   },
   {
     seed: 2202, height: 5000,
     gapMin: 80, gapMax: 130,
     movingChance: 0.2, movingSpeed: 60,
     breakChance: 0.15, springChance: 0.06, coinChance: 0.35,
-    sky: ['#ffd9b8', '#fff3e6'],
   },
   {
     seed: 3303, height: 6500,
     gapMin: 90, gapMax: 135,
     movingChance: 0.3, movingSpeed: 80,
     breakChance: 0.25, springChance: 0.07, coinChance: 0.35,
-    sky: ['#d7c8ff', '#f4f0ff'],
   },
 ];
 
 // Тимчасова графіка (фігури). Коли графіку затвердять — покладіть файли в /assets
 // і впишіть шляхи нижче (наприклад player: 'assets/player.png'). Порожнє значення = фігура.
 export const SPRITES = {
-  player: '',
-  platform: '',
-  platformMoving: '',
-  platformBreak: '',
-  spring: '',
-  coin: '',
+  player: 'assets/player.png', // вирізано з референсу: python3 tools/cutout.py <файл> assets/player.png 220
 };
 
+// Палітра з референсу: зелене хутро, чорні лінії, зірки кольоровим олівцем на білому.
 export const COLORS = {
-  grid: 'rgba(40, 80, 120, 0.08)',
-  player: '#2ecc71',
-  playerDark: '#1e8f4e',
-  platform: '#3a9d23',
-  platformMoving: '#2a7fd4',
-  platformBreak: '#b0763c',
-  ground: '#7a5a3a',
-  finish: '#ff4f81',
-  spring: '#9aa5b1',
-  coin: '#ffc83d',
-  coinDark: '#e09b00',
+  paper: '#ffffff',
+  ink: '#111111',
+  fur: '#00c000',
+  furPink: '#f6a9cf',
+  starYellow: '#ffdc1f',
+  starPink: '#f7b5d8',
+  starBlue: '#1f2fe8',
+  starRed: '#f01e1e',
 };
 
 // Приз. Механіку ще не обрано — див. docs/GDD.md, розділ "Призи".

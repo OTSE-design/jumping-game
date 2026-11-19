@@ -31,8 +31,8 @@ node tests/playtest.mjs
 |---|---|
 | Фізика стрибка, швидкість | `CONFIG` |
 | Рівні: висота, проміжки, частка рухомих / ламких платформ, пружин, монет | `LEVELS` |
-| Графіка (коли затвердять) | `SPRITES` — шляхи до файлів у `assets/` |
-| Кольори-заглушки | `COLORS` |
+| Персонаж | `assets/player.png` (`python3 tools/cutout.py <картинка> assets/player.png 220`) |
+| Палітра | `COLORS`; правила стилю — `DESIGN.md` |
 | Механіка призу | `PRIZE.mode`: `certificate` / `promo` / `form` |
 | Тексти | `js/i18n.js` |
 
