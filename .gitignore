@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+# локальні дані task-observer, що змінюються щосесії
+.task-observer/skill-observations/last-scan-*.txt
+.task-observer/skill-observations/session-starts.log
