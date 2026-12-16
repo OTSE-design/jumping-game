@@ -8,7 +8,8 @@
     "test:replay": "node tests/replay.test.mjs",
     "test:db": "node tests/db.test.mjs",
     "test:play": "node tests/playtest.mjs",
-    "sync": "bash tools/sync-shared.sh"
+    "sync": "bash tools/sync-shared.sh",
+    "test:live": "node tests/live-smoke.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.16",

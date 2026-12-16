@@ -6,3 +6,4 @@
 2026-12-16 flow review + supabase plan: none logged — user restated prize flow (product decision, not a skill correction)
 2026-12-16 12:39 loaded impeccable — 1 open observations
 2026-12-16 prize backend built locally (not deployed): logged 0005-impeccable-trigger-missed-inside-backend-task
+2026-12-16 deployed DB+functions+phone auth to Pryvit, live smoke passed: none logged — no corrections this task

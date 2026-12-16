@@ -311,6 +311,7 @@
       "template": "{{ .Code }} — код для гри «Стрибай!»",
       // Controls the minimum amount of time that must pass before sending another sms otp.
       "max_frequency": "30s",
+      // Гра: на хостингу код з SMS діє 10 хв (sms_otp_exp = 600, задано через Management API).
 
       // Use pre-defined map of phone number to OTP for testing.
       // Keys are the phone number with country code and without the + prefix.
