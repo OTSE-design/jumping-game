@@ -1,0 +1,11 @@
+{
+  "name": "jumping-game",
+  "private": true,
+  "description": "Dev tools only (Supabase CLI). The game itself has no build step.",
+  "scripts": {
+    "test": "node tests/playtest.mjs"
+  },
+  "devDependencies": {
+    "supabase": "^3.6.0"
+  }
+}
