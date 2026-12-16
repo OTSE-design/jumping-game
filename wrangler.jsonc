@@ -1,0 +1,11 @@
+// Cloudflare Workers (статичний сайт): Cloudflare збирає dist/ командою `bash tools/build.sh`
+// і публікує його командою `npx wrangler deploy`. Серверного коду тут немає — сервер у Supabase.
+{
+  "name": "stryby",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}

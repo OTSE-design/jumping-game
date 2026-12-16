@@ -47,8 +47,9 @@ npm test             # усе разом
 
 ## Публікація (Cloudflare Pages)
 
-Cloudflare → Workers & Pages → Create → Pages → Connect to Git → цей репозиторій.
-Build command: `bash tools/build.sh`, Build output directory: `dist`.
+Cloudflare → Compute → Workers & Pages → Create → Import a repository → цей репозиторій.
+Build command: `bash tools/build.sh`, Deploy command: `npx wrangler deploy` (налаштування в `wrangler.jsonc`).
+Після кожного push сайт оновлюється сам.
 
 ## Публікація (GitHub Pages, запасний варіант)
 
