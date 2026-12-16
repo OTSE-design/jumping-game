@@ -19,11 +19,13 @@ python3 -m http.server 8000
 ## Перевірка
 
 ```bash
-node tests/playtest.mjs
+npm install          # один раз: інструменти для тестів
+npm test             # усе разом
 ```
 
-Бот проходить усі рівні в емуляції iPhone і перевіряє: рівні проходимі, жоден обовʼязковий проміжок не
-більший за ~0.7 висоти стрибка, немає помилок у консолі, сторінка < 200 КБ, екран призу з кодом.
+- `tests/replay.test.mjs`: сервер перепрограє запис гри й отримує той самий результат, а підробки відхиляються.
+- `tests/db.test.mjs`: правила бази на вбудованому Postgres. Тут «діє кращий код», одноразовість, ліміти і те, що браузер не може читати таблиці.
+- `tests/playtest.mjs`: бот проходить усі рівні в мобільному Chromium. Далі сервер (імітація) перепрограє його запис, бот входить за тестовим номером і отримує код із QR.
 
 ## Що де налаштовувати — `js/config.js`
 
@@ -33,17 +35,22 @@ node tests/playtest.mjs
 | Рівні: висота, проміжки, частка рухомих / ламких платформ, пружин, монет | `LEVELS` |
 | Персонаж | `assets/player.png` (`python3 tools/cutout.py <картинка> assets/player.png 220`) |
 | Палітра | `COLORS`; правила стилю — `DESIGN.md` |
-| Механіка призу | `PRIZE.mode`: `certificate` / `promo` / `form` |
+| Сервер | `BACKEND` (адреса Supabase і публічний ключ) |
 | Тексти | `js/i18n.js` |
 
-### Призи — потрібне рішення
+### Знижки і сервер
 
-Зараз стоїть `certificate`: після 3-го рівня гравець бачить унікальний код і дату, робить скріншот і
-пише вам у Direct. Це працює без сервера, але **скріншот можна підробити**. Для дорогих призів варто
-використати `form` з бекендом (Supabase, Google Apps Script тощо), який записує код, контакт і час,
-плюс перевіряти, що на проходження пішов реалістичний час (не менше ~60 с).
+- **Бали:** `js/score.js`. Після будь-якої зміни `js/config.js`, `js/level.js`, `js/sim.js` чи `js/score.js` запустіть `npm run sync`, щоб сервер рахував так само, як гра.
+- **Сервер:** `supabase/`. Тут таблиці (`migrations/`), функції `game`, `staff`, `send-sms` (`functions/`) і налаштування входу за SMS (`config.jsonc`).
+- **Персонал:** сторінка `staff/`.
+- Інструкції: [docs/OWNER.md](docs/OWNER.md) для власника, [docs/STAFF.md](docs/STAFF.md) для персоналу.
 
-## Публікація (GitHub Pages)
+## Публікація (Cloudflare Pages)
+
+Cloudflare → Workers & Pages → Create → Pages → Connect to Git → цей репозиторій.
+Build command: `bash tools/build.sh`, Build output directory: `dist`.
+
+## Публікація (GitHub Pages, запасний варіант)
 
 1. Злити гілку в `main`.
 2. Settings → Pages → Source: **GitHub Actions**.

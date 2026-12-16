@@ -68,14 +68,15 @@ export const COLORS = {
   starRed: '#f01e1e',
 };
 
-// Приз. Механіку ще не обрано — див. docs/GDD.md, розділ "Призи".
-//  'certificate' — екран з унікальним кодом, гравець надсилає скріншот у Direct (без сервера)
-//  'promo'       — однаковий промокод для всіх (promoCode)
-//  'form'        — гравець вводить контакт, дані йдуть POST-запитом на endpoint
+// Сервер (Supabase). Обидва значення ПУБЛІЧНІ — їх можна тримати в коді гри.
+// Секретні ключі живуть лише на сервері Supabase і сюди не потрапляють ніколи.
+// Порожній url = гра без сервера (лише для локальних тестів; коди не видаються).
+export const BACKEND = {
+  url: 'https://jtmbxqzilpverdxtiibz.supabase.co',
+  publishableKey: 'sb_publishable_Yh_FFz6vRF0PNjf-oZ6gHA_gpOxzEno',
+};
+
+// Текст для гравця: де діє код. Сама сума, термін дії і ліміти задаються на сервері.
 export const PRIZE = {
-  mode: 'certificate',
-  promoCode: 'JUMP2026',
-  endpoint: '',             // URL бекенду для режиму 'form' (Supabase / Google Apps Script / власний)
-  instagramUrl: '',         // посилання на профіль для кнопки "Написати в Direct"
-  codePrefix: 'JG',
+  instagramUrl: '',         // посилання на профіль (необов'язково)
 };

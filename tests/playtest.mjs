@@ -1,6 +1,7 @@
 // Автоматичний плейтест: бот проходить усі рівні в мобільному Chromium (емуляція iPhone).
 // Перевіряє: (1) кожен рівень проходимий, (2) жоден обов'язковий проміжок не більший за стрибок,
-// (3) немає помилок у консолі, (4) вага сторінки.
+// (3) немає помилок у консолі, (4) вага сторінки, (5) весь шлях до коду: сервер (імітація) ПЕРЕПРОГРАЄ
+// записані в браузері натискання тим самим sim.js і отримує той самий результат, далі вхід за SMS і код.
 //
 // Запуск:  node tests/playtest.mjs            (сам піднімає локальний сервер)
 // Вихід 0 = усе гаразд, 1 = провал.
@@ -20,6 +21,9 @@ try {
 const { chromium, devices } = playwright;
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const { BACKEND } = await import('../js/config.js');
+const { replay } = await import('../js/sim.js');
+const { runPoints, amountFor } = await import('../js/score.js');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
 
 const server = createServer(async (req, res) => {
@@ -49,6 +53,55 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+// ---------- Імітація сервера Supabase (та сама логіка перевірки, що в supabase/functions/game) ----------
+const mock = { runs: new Map(), finish: null, claims: 0, events: [] };
+await page.route(BACKEND.url + '/**', async (route) => {
+  const req = route.request();
+  const url = new URL(req.url());
+  const body = req.postData() ? JSON.parse(req.postData()) : {};
+  const reply = (status, data) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+  if (url.pathname === '/rest/v1/events') {
+    mock.events.push(body.name);
+    return reply(201, {});
+  }
+  if (url.pathname === '/auth/v1/otp') return body.phone === '+380000000001' ? reply(200, {}) : reply(400, { error_code: 'sms_send_failed' });
+  if (url.pathname === '/auth/v1/verify') {
+    if (body.token !== '123456') return reply(403, { error_code: 'otp_expired' });
+    return reply(200, { access_token: 'user-jwt', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { phone: '380000000001' } });
+  }
+  if (url.pathname === '/functions/v1/game') {
+    if (body.action === 'start') {
+      const id = crypto.randomUUID();
+      mock.runs.set(id, { token: 'tok-' + id });
+      return reply(200, { run_id: id, token: 'tok-' + id });
+    }
+    if (body.action === 'finish') {
+      const run = mock.runs.get(body.run_id);
+      if (!run || run.token !== body.token) return reply(404, { error: 'run_missing' });
+      try {
+        const results = body.attempts.map((a, i) => {
+          if (a.lv !== i) throw new Error('order');
+          const r = replay({ lv: a.lv, vh: a.vh, ticks: a.ticks, inp: a.inp });
+          if (r.status !== 'complete' || r.ticks !== a.ticks) throw new Error(`level ${i + 1}: ${r.status} at ${r.ticks}/${a.ticks}`);
+          return { lv: r.lv, coins: r.coins, ticks: r.ticks, clientCoins: a.c };
+        });
+        const points = runPoints(results);
+        mock.finish = { results, points, amount: amountFor(points) };
+        return reply(200, { points, amount: amountFor(points), levels: results });
+      } catch (e) {
+        mock.finish = { error: e.message };
+        return reply(422, { error: 'run_rejected' });
+      }
+    }
+    if (body.action === 'claim') {
+      if (req.headers().authorization !== 'Bearer user-jwt') return reply(401, { error: 'no_session' });
+      mock.claims++;
+      return reply(200, { code: 'JG-TEST-2026', amount: mock.finish.amount, expires_at: '2027-01-06T21:59:59Z', kept_better: false });
+    }
+  }
+  return reply(404, { error: 'unmocked ' + url.pathname });
+});
 
 let bytes = 0;
 page.on('response', async (r) => {
@@ -80,11 +133,12 @@ for (const m of metrics) {
 }
 
 // Бот: цілиться в найвищу надійну платформу, до якої дістане на цьому стрибку.
-async function botPlay(levelIndex, timeoutMs) {
-  await page.evaluate((i) => {
-    window.__game.startLevel(i);
+async function botPlay(levelIndex, timeoutMs, first) {
+  await page.evaluate(({ i, first }) => {
+    if (first) window.__game.playRun();
+    else window.__game.startLevel(i);
     window.__game.beginPlay();
-  }, levelIndex);
+  }, { i: levelIndex, first });
   return page.evaluate(
     ({ timeoutMs }) =>
       new Promise((resolve) => {
@@ -129,7 +183,7 @@ async function botPlay(levelIndex, timeoutMs) {
 for (let i = 0; i < metrics.length; i++) {
   let result = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
-    result = await botPlay(i, 60000);
+    result = await botPlay(i, 60000, i === 0 && attempt === 1);
     if (result.ok) break;
     console.log(`  level ${i + 1} attempt ${attempt}: ${result.reason} at y=${Math.round(result.y)}`);
   }
@@ -141,11 +195,37 @@ for (let i = 0; i < metrics.length; i++) {
 
 const finalState = await page.evaluate(() => window.__game.state);
 if (finalState !== 'win') fail(`expected win screen after last level, got "${finalState}"`);
-const code = await page.textContent('.prize-code').catch(() => null);
-if (!code || !/^JG-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) fail(`prize code missing or malformed: ${code}`);
-else console.log(`Prize screen OK, code ${code}`);
 
-if (errors.length) fail('console errors: ' + errors.join(' | '));
+// Сервер перепрограв запис браузера і отримав ті самі зірки
+await page.waitForSelector('#prize input[type=tel]', { timeout: 10000 }).catch(() => {});
+if (!mock.finish || mock.finish.error) fail(`server replay rejected the browser recording: ${mock.finish?.error}`);
+else {
+  const r = mock.finish;
+  console.log(`Server replay: ${r.results.map((x) => `L${x.lv + 1} ${x.coins} stars ${(x.ticks / 120).toFixed(1)} s`).join(', ')} → ${r.points} points → ${r.amount} UAH`);
+  for (const x of r.results) if (x.coins !== x.clientCoins) fail(`level ${x.lv + 1}: server counted ${x.coins} stars, browser ${x.clientCoins}`);
+  const shown = await page.textContent('#win-points');
+  if (!shown.includes(String(r.points))) fail(`win screen shows "${shown}", expected ${r.points} points`);
+}
+
+// Вхід за телефоном (тестовий номер) і код
+await page.fill('#prize input[type=tel]', '+380 00 000 00 01');
+await page.click('#prize button[type=submit]');
+await page.waitForSelector('#prize input[autocomplete=one-time-code]', { timeout: 5000 });
+await page.fill('#prize input[autocomplete=one-time-code]', '000000');
+await page.click('#prize button[type=submit]');
+await page.waitForFunction(() => /код|code/i.test(document.querySelector('#prize .prize-msg')?.textContent || ''), null, { timeout: 5000 });
+await page.fill('#prize input[autocomplete=one-time-code]', '123456');
+await page.click('#prize button[type=submit]');
+const code = await page.waitForSelector('#prize .prize-code', { timeout: 5000 }).then((e) => e.textContent()).catch(() => null);
+if (code !== 'JG-TEST-2026') fail(`prize code missing: ${code}`);
+else console.log(`Prize screen OK, code ${code}, QR ${(await page.$('#prize .prize-qr svg')) ? 'rendered' : 'MISSING'}`);
+if (!(await page.$('#prize .prize-qr svg'))) fail('QR missing');
+if (!mock.events.includes('visit') || !mock.events.includes('play') || !mock.events.includes('finish')) fail(`analytics events missing: ${mock.events}`);
+await page.screenshot({ path: process.env.SHOT || '/dev/null' }).catch(() => {});
+
+// 4xx від імітації сервера (навмисно неправильний SMS-код) браузер пише в консоль — це очікувано
+const realErrors = errors.filter((e) => !/Failed to load resource: the server responded with a status of 4\d\d/.test(e));
+if (realErrors.length) fail('console errors: ' + realErrors.join(' | '));
 
 await browser.close();
 server.close();

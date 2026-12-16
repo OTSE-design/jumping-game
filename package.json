@@ -1,11 +1,17 @@
 {
   "name": "jumping-game",
   "private": true,
+  "type": "module",
   "description": "Dev tools only (Supabase CLI). The game itself has no build step.",
   "scripts": {
-    "test": "node tests/playtest.mjs"
+    "test": "node tests/replay.test.mjs && node tests/db.test.mjs && node tests/playtest.mjs",
+    "test:replay": "node tests/replay.test.mjs",
+    "test:db": "node tests/db.test.mjs",
+    "test:play": "node tests/playtest.mjs",
+    "sync": "bash tools/sync-shared.sh"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.3.16",
     "supabase": "^3.6.0"
   }
 }

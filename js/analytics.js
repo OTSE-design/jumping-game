@@ -3,7 +3,12 @@
 //
 // Події: game_open, level_start, level_fail, level_complete, game_complete, prize_claim
 
+import { api } from './api.js';
+
 const DEBUG = new URLSearchParams(location.search).has('debug');
+
+// Ці події також ідуть у нашу базу (воронка: зайшли → грали → пройшли → отримали код → використали).
+const FUNNEL = { game_open: 'visit', run_start: 'play', game_complete: 'finish' };
 
 export function track(event, params = {}) {
   try {
@@ -12,6 +17,7 @@ export function track(event, params = {}) {
   } catch {
     /* аналітика ніколи не повинна ламати гру */
   }
+  if (FUNNEL[event]) api.event(FUNNEL[event], params);
   if (DEBUG) console.log('[analytics]', event, params);
 }
 

@@ -7,10 +7,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Стрибай!</title>
-  <meta name="description" content="Пройди 3 рівні — отримай приз">
+  <meta name="description" content="Пройди 3 рівні — отримай знижку до 500 ₴">
   <!-- Превʼю для посилань (Instagram/Telegram). Додайте assets/og.png, коли буде графіка. -->
   <meta property="og:title" content="Стрибай!">
-  <meta property="og:description" content="Пройди 3 рівні — отримай приз">
+  <meta property="og:description" content="Пройди 3 рівні — отримай знижку до 500 ₴">
   <meta property="og:image" content="assets/og.png">
   <link rel="preload" href="assets/player.png" as="image">
   <link rel="stylesheet" href="css/style.css">
@@ -45,6 +45,7 @@
         <h1 data-i18n="title"></h1>
         <p class="sub" data-i18n="subtitle"></p>
         <button id="btn-play" class="btn btn-big" data-i18n="play"></button>
+        <button id="btn-mycode" class="btn btn-secondary" data-i18n="myCode" hidden></button>
         <button id="btn-levels" class="btn btn-secondary" data-i18n="levels"></button>
         <div class="row">
           <button id="btn-sound" class="btn btn-small"></button>
@@ -94,8 +95,11 @@
     <section id="screen-complete" class="screen" hidden>
       <div class="panel">
         <h2 id="complete-title"></h2>
-        <p id="complete-coins"></p>
+        <p id="complete-points" class="points-big"></p>
+        <p id="complete-detail" class="prize-small"></p>
+        <p id="complete-total"></p>
         <button id="btn-next" class="btn btn-big" data-i18n="next"></button>
+        <button id="btn-complete-menu" class="btn btn-secondary" data-i18n="menu"></button>
       </div>
     </section>
 
@@ -103,8 +107,17 @@
       <div class="panel">
         <h2 data-i18n="winTitle"></h2>
         <p data-i18n="winText"></p>
-        <div id="prize"></div>
+        <p id="win-points" class="points-big"></p>
+        <div id="prize" aria-live="polite"></div>
         <button id="btn-win-again" class="btn btn-secondary" data-i18n="playAgain"></button>
+      </div>
+    </section>
+
+    <section id="screen-mycode" class="screen" hidden>
+      <div class="panel">
+        <h2 data-i18n="myCode"></h2>
+        <div id="mycode" class="prize" aria-live="polite"></div>
+        <button id="btn-mycode-back" class="btn btn-secondary" data-i18n="back"></button>
       </div>
     </section>
   </div>

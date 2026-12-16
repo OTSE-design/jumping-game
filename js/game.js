@@ -1,10 +1,12 @@
 import { CONFIG as C, LEVELS, SPRITES, COLORS } from './config.js';
-import { buildLevel } from './level.js';
+import { createSim, begin, step, progress, createRecorder, record, finishRecord, VIEW_H_MIN, VIEW_H_MAX } from './sim.js';
+import { levelPoints, runPoints } from './score.js';
 import { drawPlatform, drawCoin, drawBackground } from './art.js';
 import { t, toggleLang, applyI18n } from './i18n.js';
 import { sfx, unlockAudio, isMuted, toggleMuted } from './audio.js';
 import { track, sourceParams } from './analytics.js';
-import { renderPrize } from './prize.js';
+import { api } from './api.js';
+import { renderWin, renderMyCode } from './prize.js';
 import { store } from './storage.js';
 
 // ---------- DOM ----------
@@ -28,7 +30,7 @@ for (const [key, src] of Object.entries(SPRITES)) {
 }
 
 // ---------- Екрани (стек екранів: видимий лише один оверлей) ----------
-const screens = ['menu', 'levels', 'ready', 'pause', 'fail', 'complete', 'win'];
+const screens = ['menu', 'levels', 'ready', 'pause', 'fail', 'complete', 'win', 'mycode'];
 function showScreen(name) {
   for (const s of screens) $(`screen-${s}`).hidden = s !== name;
   hud.hidden = !['ready', 'playing', 'pause'].includes(name) && name !== null;
@@ -38,42 +40,56 @@ function showScreen(name) {
 let unlocked = Math.min(store.get('unlocked', 1), LEVELS.length);
 const completed = new Set(store.get('completed', []));
 
+// ---------- Забіг на приз ----------
+// Забіг = рівні 1→2→3 підряд. Для кожного рівня зберігаємо запис тієї спроби, де його пройдено.
+// Сервер перепрограє ці записи і сам рахує бали. Невдалі спроби не зберігаються і не штрафуються.
+// { id, token, next: 0..3, results: [запис рівня 1, 2, 3] }
+let run = store.get('run', null);
+function saveRun() {
+  store.set('run', run);
+}
+async function newRun() {
+  run = { id: null, token: null, next: 0, results: [] };
+  saveRun();
+  track('run_start', {});
+  try {
+    const r = await api.startRun();
+    if (run && !run.id) {
+      run.id = r.run_id;
+      run.token = r.token;
+      saveRun();
+    }
+  } catch {
+    // без мережі гра все одно працює; приз перевіримо, коли повернеться зв'язок
+  }
+}
+
 // ---------- Стан гри ----------
 let state = 'menu'; // menu | ready | playing | paused | fail | complete | win
 let levelIndex = 0;
-let level = null;
-let player = null;
-let camY = 0;
+let practice = false; // рівень з меню "Рівні", що не є наступним у забігу — без призу
+let sim = null;
+let rec = null;
 let viewH = 640;
 let scale = 1;
-let coinsTaken = 0;
-let bestHeight = 0;
-let shake = 0; // "травма" 0..1 (game-feel): зсув = travma²
+let shake = 0; // "травма" 0..1 (game-feel): зсув = травма²
 let time = 0;
+
+function simViewH() {
+  return Math.round(Math.max(VIEW_H_MIN, Math.min(VIEW_H_MAX, viewH)));
+}
 
 function resetLevel(i) {
   levelIndex = i;
-  const def = LEVELS[i];
-  level = buildLevel(def);
-  player = {
-    x: C.VIEW_W / 2 - C.PLAYER_W / 2,
-    y: -C.PLAYER_H,
-    w: C.PLAYER_W,
-    h: C.PLAYER_H,
-    vx: 0,
-    vy: 0,
-    squash: 0, // таймер анімації приземлення
-    face: 1,
-  };
-  camY = -viewH + 140;
-  coinsTaken = 0;
-  bestHeight = 0;
+  sim = createSim(i, simViewH());
+  rec = createRecorder(i, sim.viewH);
   shake = 0;
   hudLevel.textContent = `${t('level')} ${i + 1}/${LEVELS.length}`;
   updateHud();
 }
 
-function startLevel(i) {
+function startLevel(i, opts = {}) {
+  practice = !!opts.practice;
   resetLevel(i);
   state = 'ready';
   showScreen('ready');
@@ -86,14 +102,14 @@ function beginPlay() {
   state = 'playing';
   showScreen(null);
   hud.hidden = false;
-  player.vy = -C.JUMP_V;
+  begin(sim);
 }
 
 function failLevel() {
   state = 'fail';
   sfx.fail();
   if (!reduceMotion) shake = 0.6;
-  const p = Math.floor(progress() * 100);
+  const p = Math.floor(progress(sim) * 100);
   $('fail-text').textContent = t('failText', { p });
   track('level_fail', { level: levelIndex + 1, progress: p });
   setTimeout(() => state === 'fail' && showScreen('fail'), 350);
@@ -109,29 +125,41 @@ function completeLevel() {
     unlocked = Math.min(levelIndex + 2, LEVELS.length);
     store.set('unlocked', unlocked);
   }
-  track('level_complete', { level: levelIndex + 1, coins: coinsTaken });
+  const attempt = finishRecord(rec, sim);
+  const pts = levelPoints(levelIndex, sim.coins, attempt.ticks);
+  track('level_complete', { level: levelIndex + 1, coins: sim.coins, points: pts.total });
 
-  if (levelIndex === LEVELS.length - 1) {
+  const inRun = !practice && run && run.next === levelIndex;
+  if (inRun) {
+    run.results[levelIndex] = { ...attempt, c: sim.coins }; // c — лише для підказки на екрані
+    run.next = levelIndex + 1;
+    saveRun();
+  }
+
+  if (inRun && levelIndex === LEVELS.length - 1) {
+    const finished = run;
+    run = null;
+    saveRun();
     track('game_complete', {});
     setTimeout(() => {
       state = 'win';
-      renderPrize($('prize'));
       showScreen('win');
+      renderWin($('prize'), finished);
     }, 600);
-  } else {
-    $('complete-title').textContent = t('completeTitle', { n: levelIndex + 1 });
-    $('complete-coins').textContent = t('coins', { c: coinsTaken });
-    setTimeout(() => showScreen('complete'), 500);
+    return;
   }
-}
 
-function progress() {
-  return Math.max(0, Math.min(1, bestHeight / level.height));
+  $('complete-title').textContent = t('completeTitle', { n: levelIndex + 1 });
+  $('complete-points').textContent = t('levelPoints', { p: pts.total });
+  $('complete-detail').textContent = t('levelPointsDetail', { b: pts.base, c: pts.coins, s: pts.speed });
+  $('complete-total').textContent = inRun ? t('runTotal', { p: runPoints(run.results.map((r) => ({ lv: r.lv, ticks: r.ticks, coins: r.c }))) }) : t('practiceNote');
+  $('btn-next').hidden = levelIndex === LEVELS.length - 1;
+  setTimeout(() => showScreen('complete'), 500);
 }
 
 function updateHud() {
-  hudCoins.textContent = String(coinsTaken);
-  hudProgress.style.transform = `scaleY(${progress()})`;
+  hudCoins.textContent = String(sim.coins);
+  hudProgress.style.transform = `scaleY(${progress(sim)})`;
 }
 
 // ---------- Введення (дії, а не клавіші — input-systems) ----------
@@ -180,6 +208,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 window.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement) return;
   if (KEYMAP[e.code]) {
     keys[KEYMAP[e.code]] = true;
     if (state === 'ready') beginPlay();
@@ -210,124 +239,25 @@ function resume() {
 }
 document.addEventListener('visibilitychange', () => document.hidden && pause());
 
-// ---------- Фізика (фіксований крок) ----------
-function overlapX(px, pw, x, w) {
-  // з урахуванням "загортання" екрана по горизонталі
-  for (const off of [0, C.VIEW_W, -C.VIEW_W]) {
-    if (px + off + pw - C.FOOT_INSET > x && px + off + C.FOOT_INSET < x + w) return true;
+// ---------- Крок гри: фізика в sim.js, тут — звук, тряска і переходи між екранами ----------
+function tick() {
+  const axis = moveAxis();
+  record(rec, sim, axis);
+  step(sim, axis);
+  for (const ev of sim.events) {
+    if (ev === 'jump') sfx.jump();
+    else if (ev === 'spring') { sfx.spring(); navigator.vibrate?.(15); }
+    else if (ev === 'break') sfx.break();
+    else if (ev === 'coin') sfx.coin();
+    else if (ev === 'fail' && state === 'playing') failLevel();
+    else if (ev === 'complete' && state === 'playing') completeLevel();
   }
-  return false;
-}
-
-function step(dt) {
-  time += dt;
-  const p = player;
-
-  // Горизонталь
-  const dir = moveAxis();
-  if (dir) {
-    p.vx += dir * C.MOVE_ACCEL * dt;
-    p.face = dir;
-  } else {
-    const f = C.MOVE_FRICTION * dt;
-    p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - Math.sign(p.vx) * f;
-  }
-  p.vx = Math.max(-C.MOVE_MAX, Math.min(C.MOVE_MAX, p.vx));
-
-  // Вертикаль
-  p.vy = Math.min(p.vy + C.GRAVITY * dt, C.MAX_FALL);
-  const prevBottom = p.y + p.h;
-  p.x += p.vx * dt;
-  p.y += p.vy * dt;
-
-  // Загортання: вийшов за лівий край — з'явився справа
-  const cx = p.x + p.w / 2;
-  if (cx < 0) p.x += C.VIEW_W;
-  else if (cx > C.VIEW_W) p.x -= C.VIEW_W;
-
-  // Платформи
-  for (const pl of level.platforms) {
-    if (pl.type === 'moving') {
-      pl.x += pl.vx * dt;
-      if (pl.x < 0) { pl.x = 0; pl.vx = Math.abs(pl.vx); }
-      if (pl.x + pl.w > C.VIEW_W) { pl.x = C.VIEW_W - pl.w; pl.vx = -Math.abs(pl.vx); }
-    }
-    if (pl.broken) {
-      pl.fall = (pl.fall || 0) + C.GRAVITY * dt;
-      pl.y += pl.fall * dt;
-    }
-    if (pl.spring && pl.spring.t > 0) pl.spring.t -= dt;
-  }
-
-  // Приземлення — лише під час падіння і лише якщо ноги перетнули верх платформи цього кроку
-  if (p.vy > 0) {
-    const bottom = p.y + p.h;
-    for (const pl of level.platforms) {
-      if (pl.broken) continue;
-      if (prevBottom <= pl.y && bottom >= pl.y && overlapX(p.x, p.w, pl.x, pl.w)) {
-        land(pl);
-        break;
-      }
-    }
-  }
-
-  // Монетки
-  const pcx = p.x + p.w / 2;
-  const pcy = p.y + p.h / 2;
-  for (const c of level.coins) {
-    if (c.taken) continue;
-    const dx = Math.abs(pcx - c.x);
-    const dy = Math.abs(pcy - c.y);
-    if (dx < p.w / 2 + C.COIN_R - 4 && dy < p.h / 2 + C.COIN_R - 4) {
-      c.taken = true;
-      coinsTaken++;
-      sfx.coin();
-    }
-  }
-
-  if (p.squash > 0) p.squash -= dt;
-
-  // Камера: лише вгору ("храповик"), з експоненційним згладжуванням (camera-systems)
-  const target = Math.max(p.y - viewH * C.CAMERA_ANCHOR, level.finishY - viewH * 0.35);
-  if (target < camY) camY += (target - camY) * (1 - Math.exp(-12 * dt));
-
-  const h = -p.y;
-  if (h > bestHeight) bestHeight = h;
-
-  if (state === 'playing' && p.y > camY + viewH + 40) failLevel();
-}
-
-function land(pl) {
-  const p = player;
-  if (pl.type === 'break') {
-    pl.broken = true;
-    sfx.break();
-    return; // від платформи, що ламається, не відскакуємо
-  }
-  p.y = pl.y - p.h;
-  p.squash = 0.18;
-
-  if (pl.type === 'finish') {
-    p.vy = -C.JUMP_V * 0.6;
-    if (state === 'playing') completeLevel();
-    return;
-  }
-
-  const s = pl.spring;
-  if (s && p.x + p.w - C.FOOT_INSET > pl.x + s.ox && p.x + C.FOOT_INSET < pl.x + s.ox + s.w) {
-    p.vy = -C.SPRING_V;
-    s.t = 0.25;
-    sfx.spring();
-    navigator.vibrate?.(15);
-  } else {
-    p.vy = -C.JUMP_V;
-    sfx.jump();
-  }
+  sim.events.length = 0;
 }
 
 // ---------- Малювання (див. js/art.js) ----------
 function drawPlayerAt(x) {
-  const p = player;
+  const p = sim.player;
   // Сквош/стрейч-"поп" після приземлення (game-feel): 0.18 с, з відскоком
   const k = p.squash > 0 ? p.squash / 0.18 : 0;
   const sq = Math.sin(k * Math.PI) * 0.22;
@@ -352,6 +282,9 @@ function drawPlayerAt(x) {
 
 function render() {
   const dpr = canvas.width / canvas.clientWidth;
+  const camY = sim.camY;
+  const level = sim.level;
+  const player = sim.player;
   // Фон — чистий білий, як на референсі
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = COLORS.paper;
@@ -408,19 +341,18 @@ function frame(now) {
   last = now;
   if (dt > 0.1) dt = 0.1; // після згортання вкладки не "телепортуємось"
   dt *= TIME_SCALE;
+  time += dt;
 
-  if (level && (state === 'playing' || state === 'fail' || state === 'complete')) {
+  if (sim && (state === 'playing' || state === 'fail' || state === 'complete' || state === 'win')) {
     acc += dt;
     while (acc >= C.TICK) {
-      step(C.TICK);
+      tick();
       acc -= C.TICK;
     }
     if (shake > 0) shake = Math.max(0, shake - 1.2 * dt);
     updateHud();
-  } else if (level && state === 'ready') {
-    time += dt;
   }
-  if (level) render();
+  if (sim) render();
   requestAnimationFrame(frame);
 }
 
@@ -447,7 +379,8 @@ function renderLevelButtons() {
       locked ? ICONS.lock : completed.has(n) ? ICONS.check : ''
     }</span>`;
     b.setAttribute('aria-label', `${t('level')} ${n}`);
-    b.onclick = () => startLevel(i);
+    // Рівень, наступний у забігу, — частина забігу; інші — тренування без призу.
+    b.onclick = () => startLevel(i, { practice: !(run && run.next === i) });
     box.append(b);
   });
 }
@@ -455,7 +388,13 @@ function renderLevelButtons() {
 function goMenu() {
   state = 'menu';
   pointers.clear();
+  syncMenu();
   showScreen('menu');
+}
+
+function syncMenu() {
+  $('btn-play').textContent = run && run.next > 0 ? t('continueRun', { n: run.next + 1 }) : t('play');
+  $('btn-mycode').hidden = !api.hasSession() && !store.get('pendingClaim', null);
 }
 
 function syncSoundButton() {
@@ -465,15 +404,22 @@ function syncSoundButton() {
 
 $('btn-play').onclick = () => {
   unlockAudio();
-  // продовжити з першого непройденого рівня
-  let next = LEVELS.findIndex((_, i) => !completed.has(i + 1));
-  if (next === -1) next = 0;
-  startLevel(Math.min(next, unlocked - 1));
+  if (run && run.next > 0 && run.next < LEVELS.length) {
+    startLevel(run.next);
+  } else {
+    newRun();
+    startLevel(0);
+  }
 };
 $('btn-levels').onclick = () => {
   renderLevelButtons();
   showScreen('levels');
 };
+$('btn-mycode').onclick = () => {
+  showScreen('mycode');
+  renderMyCode($('mycode'));
+};
+$('btn-mycode-back').onclick = goMenu;
 $('btn-levels-back').onclick = goMenu;
 $('btn-sound').onclick = () => {
   toggleMuted();
@@ -482,22 +428,30 @@ $('btn-sound').onclick = () => {
 $('btn-lang').onclick = () => {
   toggleLang();
   syncSoundButton();
-  if (level) hudLevel.textContent = `${t('level')} ${levelIndex + 1}/${LEVELS.length}`;
+  syncMenu();
+  if (sim) hudLevel.textContent = `${t('level')} ${levelIndex + 1}/${LEVELS.length}`;
 };
 $('btn-pause').onclick = pause;
 $('btn-resume').onclick = resume;
-$('btn-restart').onclick = () => startLevel(levelIndex);
+$('btn-restart').onclick = () => startLevel(levelIndex, { practice });
 $('btn-pause-menu').onclick = goMenu;
-$('btn-retry').onclick = () => startLevel(levelIndex);
+$('btn-retry').onclick = () => startLevel(levelIndex, { practice });
 $('btn-fail-menu').onclick = goMenu;
-$('btn-next').onclick = () => startLevel(Math.min(levelIndex + 1, LEVELS.length - 1));
-$('btn-win-again').onclick = () => startLevel(0);
+$('btn-next').onclick = () => startLevel(Math.min(levelIndex + 1, LEVELS.length - 1), {
+  practice: !(run && run.next === levelIndex + 1),
+});
+$('btn-complete-menu').onclick = goMenu;
+$('btn-win-again').onclick = () => {
+  newRun();
+  startLevel(0);
+};
 
 // ---------- Старт ----------
 applyI18n();
 syncSoundButton();
 resize();
 resetLevel(0); // щоб за меню було видно рівень
+syncMenu();
 showScreen('menu');
 track('game_open', sourceParams());
 requestAnimationFrame(frame);
@@ -506,13 +460,18 @@ requestAnimationFrame(frame);
 if (DEBUG) {
   window.__game = {
     setAxis(v) { botAxis = v; },
-    get camY() { return camY; },
-    get coins() { return coinsTaken; },
+    get camY() { return sim.camY; },
+    get coins() { return sim.coins; },
     get state() { return state; },
-    get player() { return player; },
-    get level() { return level; },
+    get player() { return sim.player; },
+    get level() { return sim.level; },
+    get run() { return run; },
     startLevel,
     beginPlay,
-    completeLevel,
+    newRun,
+    playRun() {
+      newRun();
+      startLevel(0);
+    },
   };
 }

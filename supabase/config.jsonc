@@ -230,7 +230,7 @@
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
       "email_sent": 2,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
-      "sms_sent": 30,
+      "sms_sent": 300, // гра: SMS-код при отриманні знижки
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
       "anonymous_users": 30,
       // Number of sessions that can be refreshed in a 5 minute interval per IP address.
@@ -303,19 +303,21 @@
     "sms": {
       // Allow/disallow the phone provider. When false, users can't sign up or sign in with SMS.
       // To block new signups only, set enable_signup = false under [auth] instead.
-      "enabled": false,
+      // Гра: вхід за телефоном потрібен, щоб видати особистий код. SMS надсилає функція send-sms (TurboSMS).
+      "enabled": true,
       // If enabled, users need to confirm their phone number before signing in.
       "enable_confirmations": false,
       // Template for sending OTP to users
-      "template": "Your code is {{ .Code }}",
+      "template": "{{ .Code }} — код для гри «Стрибай!»",
       // Controls the minimum amount of time that must pass before sending another sms otp.
-      "max_frequency": "5s",
+      "max_frequency": "30s",
 
       // Use pre-defined map of phone number to OTP for testing.
       // Keys are the phone number with country code and without the + prefix.
-      // "test_otp": {
-      //   "14152127777": "123456"
-      // },
+      // Гра: тестовий номер для перевірки без SMS. ПРИБРАТИ перед запуском акції.
+      "test_otp": {
+        "380000000001": "123456"
+      },
 
       // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
       "twilio": {
@@ -334,6 +336,15 @@
     //   // Force log out if the user has been inactive longer than the specified duration.
     //   "inactivity_timeout": "8h"
     // },
+
+    // Гра: SMS надсилає наша функція send-sms через TurboSMS.
+    "hook": {
+      "send_sms": {
+        "enabled": true,
+        "uri": "https://jtmbxqzilpverdxtiibz.supabase.co/functions/v1/send-sms",
+        "secrets": "env(SEND_SMS_HOOK_SECRET)"
+      }
+    },
 
     // This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
     // "hook": {
@@ -463,6 +474,13 @@
     // "secrets": {
     //   "secret_key": "env(SECRET_VALUE)"
     // },
+  },
+
+  // Гра: функції самі перевіряють вхід (ключі sb_publishable_ — не JWT).
+  "functions": {
+    "game": { "verify_jwt": false },
+    "staff": { "verify_jwt": false },
+    "send-sms": { "verify_jwt": false }
   },
 
   "analytics": {
