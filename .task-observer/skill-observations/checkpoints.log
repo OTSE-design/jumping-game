@@ -16,3 +16,4 @@
 2026-12-17 11:29 [jumping-game] checkpoint: none logged — live site verified (e2e passed); my earlier 'not published' claim came from a token that could not see the worker — recorded in CLAUDE.md, environment-specific not methodology
 2026-12-17 11:34 loaded game-feel — 0 open observations
 2026-12-17 11:38 [jumping-game] checkpoint: none logged — task: game feel (fx.js particles/+8/confetti, split break platforms, coin combo pitch, quieter varied jump, HUD bump); no corrections or incidents
+2026-12-17 11:44 [jumping-game] session-start scan: files=5 parsed=5 principles=0
