@@ -31,9 +31,11 @@ const STRINGS = {
     yourCode: 'Твій код',
     validUntil: 'Діє до {d} включно',
     howToUse: 'Покажи цей екран у закладі або введи код при замовленні в Bolt Food.',
-    codeRules: 'Код одноразовий. Знижка списується повністю за одне замовлення. Якщо зіграєш ще й отримаєш більше — діятиме кращий код.',
+    codeRules: 'Діє на все меню, не сумується з іншими знижками. Код одноразовий. Знижка списується повністю за одне замовлення. Якщо зіграєш ще й отримаєш більше — діятиме кращий код.',
     phoneWhy: 'Щоб код був лише твоїм, підтверди номер телефону. Ми надішлемо SMS з кодом.',
     phoneLabel: 'Номер телефону',
+    consent: 'Підтверджуючи номер, ти погоджуєшся з ',
+    privacyLink: 'політикою конфіденційності',
     getSms: 'Отримати SMS',
     otpLabel: 'Код з SMS',
     otpSent: 'Введи 6 цифр з SMS на {p}',
@@ -96,9 +98,11 @@ const STRINGS = {
     yourCode: 'Your code',
     validUntil: 'Valid through {d}',
     howToUse: 'Show this screen at the venue or enter the code when ordering in Bolt Food.',
-    codeRules: 'One-time code. The whole discount is used on one order. Play again and score more — the better code wins.',
+    codeRules: 'Valid on the whole menu, can’t be combined with other discounts. One-time code. The whole discount is used on one order. Play again and score more — the better code wins.',
     phoneWhy: 'To make the code yours only, confirm your phone number. We’ll text you a code.',
     phoneLabel: 'Phone number',
+    consent: 'By confirming your number you agree to the ',
+    privacyLink: 'privacy policy',
     getSms: 'Get SMS',
     otpLabel: 'SMS code',
     otpSent: 'Enter the 6 digits sent to {p}',
@@ -134,10 +138,8 @@ const STRINGS = {
 };
 
 function detect() {
-  const saved = store.get('lang');
-  if (saved && STRINGS[saved]) return saved;
-  const nav = (navigator.language || 'uk').toLowerCase();
-  return nav.startsWith('en') ? 'en' : 'uk';
+  // Клієнт вирішив: лише українська. Англійські рядки лишаються в коді, щоб увімкнути пізніше.
+  return 'uk';
 }
 
 let lang = detect();

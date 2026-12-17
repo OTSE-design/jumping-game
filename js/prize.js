@@ -105,7 +105,9 @@ function phoneStep(container, onDone) {
       busy(btn, false);
     }
   };
-  container.append(el('p', {}, t('phoneWhy')), form, msg);
+  const consent = el('p', { class: 'prize-small' }, t('consent'),
+    el('a', { href: 'privacy/', target: '_blank', rel: 'noopener' }, t('privacyLink')), '.');
+  container.append(el('p', {}, t('phoneWhy')), form, msg, consent);
   input.focus();
 }
 

@@ -308,6 +308,7 @@ p { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: var(--ink-soft); 
 .prize-qr svg rect[fill="#ffffff"], .prize-qr svg rect[fill="white"] { fill: var(--paper); }
 .prize-how { font-weight: 500; }
 .prize-small { font-size: 14px; color: var(--ink-soft); }
+.prize-small a, .legal a { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .prize-note { background: var(--star-yellow); padding: 8px 10px 7px; border-radius: 2px; font-weight: 500; }
 .prize-form label { font-size: 15px; font-weight: 500; text-align: left; }
 .prize-form input:focus-visible { outline: 3px solid var(--star-blue); outline-offset: 2px; }

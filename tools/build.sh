@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf dist
 mkdir -p dist
-cp -r index.html css js assets staff dist/
+cp -r index.html css js assets staff privacy dist/
 rm -f dist/assets/.gitkeep
 # заголовки: сторінку персоналу не індексувати і не кешувати надовго
 cat > dist/_headers <<'H'

@@ -2,7 +2,7 @@ import { CONFIG as C, LEVELS, SPRITES, COLORS } from './config.js';
 import { createSim, begin, step, progress, createRecorder, record, finishRecord, VIEW_H_MIN, VIEW_H_MAX } from './sim.js';
 import { levelPoints, runPoints } from './score.js';
 import { drawPlatform, drawCoin, drawBackground } from './art.js';
-import { t, toggleLang, applyI18n } from './i18n.js';
+import { t, applyI18n } from './i18n.js';
 import { sfx, unlockAudio, isMuted, toggleMuted } from './audio.js';
 import { track, sourceParams } from './analytics.js';
 import { api } from './api.js';
@@ -424,12 +424,6 @@ $('btn-levels-back').onclick = goMenu;
 $('btn-sound').onclick = () => {
   toggleMuted();
   syncSoundButton();
-};
-$('btn-lang').onclick = () => {
-  toggleLang();
-  syncSoundButton();
-  syncMenu();
-  if (sim) hudLevel.textContent = `${t('level')} ${levelIndex + 1}/${LEVELS.length}`;
 };
 $('btn-pause').onclick = pause;
 $('btn-resume').onclick = resume;
