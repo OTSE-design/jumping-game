@@ -9,3 +9,5 @@
 2026-12-16 deployed DB+functions+phone auth to Pryvit, live smoke passed: none logged — no corrections this task
 2026-12-17 10:48 [jumping-game] session-start scan: files=5 parsed=5 principles=0
 2026-12-17 10:50 [jumping-game] checkpoint: none logged — task: applied parent-session patch (uk-only, code rules, privacy page) locally, push awaiting owner confirmation; no user corrections or incidents
+2026-12-17 11:04 [jumping-game] session-start scan: files=5 parsed=5 principles=0
+2026-12-17 11:04 [jumping-game] checkpoint: none logged — task: state check (all pushed/merged, npm test green), asked owner what to continue; no corrections or incidents
