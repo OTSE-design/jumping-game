@@ -22,6 +22,13 @@
 
 Сайт: https://stryby.otsedesign.workers.dev (Cloudflare Workers `stryby`, підключений до репозиторію). Cloudflare сам збирає `main` після кожного push (`bash tools/build.sh` + `npx wrangler deploy`). Вручну з хмарної сесії не задеплоїти: токен не бачить воркер, а проксі ламає завантаження файлів. Публікація = злиття в `main`.
 
+Сервер (Supabase, проєкт `jtmbxqzilpverdxtiibz`): після зміни `js/config.js`, `level.js`, `sim.js` чи `score.js` —
+`npm run sync` і передеплой функції `game` разом зі злиттям, інакше сервер відхиляє результати (422).
+`supabase functions deploy` з хмарної сесії падає на перевірці auth-хука; працює Management API (проксі додає токен):
+`curl -X POST "https://api.supabase.com/v1/projects/jtmbxqzilpverdxtiibz/functions/deploy?slug=game"`
+з `--form-string 'metadata={"entrypoint_path":"supabase/functions/game/index.ts","name":"game","verify_jwt":false}'`
+і `-F "file=@<шлях>;filename=<шлях>"` для `game/index.ts`, `_shared/util.ts`, `_shared/game/*.js`.
+
 ## Перевірка
 
 `node tests/playtest.mjs` — бот проходить усі рівні в мобільному Chromium і перевіряє, що рівні проходимі.
