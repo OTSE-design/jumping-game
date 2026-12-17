@@ -7,3 +7,5 @@
 2026-12-16 12:39 loaded impeccable — 1 open observations
 2026-12-16 prize backend built locally (not deployed): logged 0005-impeccable-trigger-missed-inside-backend-task
 2026-12-16 deployed DB+functions+phone auth to Pryvit, live smoke passed: none logged — no corrections this task
+2026-12-17 10:48 [jumping-game] session-start scan: files=5 parsed=5 principles=0
+2026-12-17 10:50 [jumping-game] checkpoint: none logged — task: applied parent-session patch (uk-only, code rules, privacy page) locally, push awaiting owner confirmation; no user corrections or incidents
