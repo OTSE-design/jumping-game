@@ -85,7 +85,8 @@ bad({ ...a0, ticks: 1e9 }, 'занадто довга спроба');
 
 // 4. бали: пройшов = мінімум 100; максимум 500
 assert.equal(amountFor(runPoints([0, 1, 2].map((lv) => ({ lv, coins: 0, ticks: 120 * 600 })))), 100);
-assert.equal(runPoints([0, 1, 2].map((lv) => ({ lv, coins: 20, ticks: 1 }))), 500);
+assert.equal(runPoints([0, 1, 2].map((lv) => ({ lv, coins: 35, ticks: 1 }))), 500); // стеля 500 тримається
+assert.equal(runPoints([0, 1, 2].map((lv) => ({ lv, coins: 20, ticks: 1 }))), 430); // 60 зірок і макс. швидкість — ще не 500
 assert.equal(amountFor(99), 0);
 assert.equal(amountFor(199), 100);
 assert.equal(amountFor(500), 500);

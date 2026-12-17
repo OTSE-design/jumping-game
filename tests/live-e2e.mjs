@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { chooseAxis } from './bot-policy.mjs';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -36,7 +37,7 @@ let server = null;
 if (!base) {
   execFileSync('bash', [join(ROOT, 'tools/build.sh')], { stdio: 'ignore' });
   const DIST = join(ROOT, 'dist');
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
   server = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
     const file = join(DIST, path.endsWith('/') ? path + 'index.html' : path);
@@ -81,8 +82,11 @@ async function botPlay(levelIndex, first) {
     window.__game.beginPlay();
   }, { i: levelIndex, first });
   return page.evaluate(
-    () =>
-      new Promise((resolve) => {
+    async ({ src }) => {
+      const CFG = (await import('./js/config.js')).CONFIG;
+      const choose = new Function('return ' + src)();
+      const mem = {};
+      return new Promise((resolve) => {
         const g = window.__game;
         const t0 = performance.now();
         const tick = () => {
@@ -90,23 +94,13 @@ async function botPlay(levelIndex, first) {
           if (s === 'complete' || s === 'win') return resolve({ ok: true, ms: performance.now() - t0 });
           if (s === 'fail') return resolve({ ok: false, reason: 'fell' });
           if (performance.now() - t0 > 120000) return resolve({ ok: false, reason: 'timeout' });
-          const p = g.player;
-          const feet = p.y + p.h;
-          const apex = p.vy < 0 ? feet - (p.vy * p.vy) / (2 * 1950) : feet;
-          const solid = g.level.platforms.filter((pl) => pl.type !== 'break' && !pl.broken);
-          let target = null;
-          for (const pl of solid) if (pl.y < feet - 4 && pl.y > apex + 12 && (!target || pl.y < target.y)) target = pl;
-          if (!target) for (const pl of solid) if (pl.y >= feet && (!target || pl.y < target.y)) target = pl;
-          if (target) {
-            let dx = target.x + target.w / 2 - (p.x + p.w / 2);
-            if (dx > 180) dx -= 360;
-            if (dx < -180) dx += 360;
-            g.setAxis(Math.abs(dx) < 6 ? 0 : Math.sign(dx));
-          } else g.setAxis(0);
+          g.setAxis(choose(g.player, g.level, CFG, mem, false));
           requestAnimationFrame(tick);
         };
         tick();
-      }),
+      });
+    },
+    { src: chooseAxis.toString() },
   );
 }
 

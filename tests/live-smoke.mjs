@@ -2,7 +2,8 @@
 // Запуск: node tests/live-smoke.mjs   (~80 с: сервер не приймає гру, пройдену швидше, ніж вона триває)
 // Потрібен тестовий номер 380000000001 / 123456 в налаштуваннях входу (прибрати перед запуском акції).
 import assert from 'node:assert/strict';
-import { BACKEND, LEVELS } from '../js/config.js';
+import { BACKEND, LEVELS, CONFIG } from '../js/config.js';
+import { chooseAxis } from './bot-policy.mjs';
 import { createSim, begin, step, createRecorder, record, finishRecord } from '../js/sim.js';
 
 const URL_ = BACKEND.url;
@@ -16,20 +17,8 @@ async function post(path, body, token) {
   return { status: res.status, data };
 }
 
-function botAxis(s) {
-  const p = s.player;
-  const feet = p.y + p.h;
-  const apex = p.vy < 0 ? feet - (p.vy * p.vy) / (2 * 1950) : feet;
-  const solid = s.level.platforms.filter((pl) => pl.type !== 'break' && !pl.broken);
-  let target = null;
-  for (const pl of solid) if (pl.y < feet - 4 && pl.y > apex + 12 && (!target || pl.y < target.y)) target = pl;
-  if (!target) for (const pl of solid) if (pl.y >= feet && (!target || pl.y < target.y)) target = pl;
-  if (!target) return 0;
-  let dx = target.x + target.w / 2 - (p.x + p.w / 2);
-  if (dx > 180) dx -= 360;
-  if (dx < -180) dx += 360;
-  return Math.abs(dx) < 6 ? 0 : Math.sign(dx);
-}
+const mem = {};
+const botAxis = (s) => chooseAxis(s.player, s.level, CONFIG, mem, false);
 
 // 1. аналітика приймає подію
 const ev = await fetch(URL_ + '/rest/v1/events', {

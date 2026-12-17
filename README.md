@@ -34,7 +34,7 @@ npm test             # усе разом
 |---|---|
 | Фізика стрибка, швидкість | `CONFIG` |
 | Рівні: висота, проміжки, частка рухомих / ламких платформ, пружин, монет | `LEVELS` |
-| Персонаж | `assets/player.png` (`python3 tools/cutout.py <картинка> assets/player.png 220`) |
+| Персонаж, зірки | `assets/boltik.svg`, `assets/star.png`, `assets/star-red.png` — офіційні, з Figma «HI new year» → «Матеріали for BOLT» |
 | Палітра | `COLORS`; правила стилю — `DESIGN.md` |
 | Сервер | `BACKEND` (адреса Supabase і публічний ключ) |
 | Тексти | `js/i18n.js` |

@@ -5,16 +5,16 @@ export const CONFIG = {
   VIEW_W: 360,            // логічна ширина поля; висота підлаштовується під екран
   TICK: 1 / 120,          // фіксований крок фізики (захищає від "провалювання" крізь платформи)
 
-  // Стрибок: висота ≈ JUMP_V² / (2·GRAVITY) ≈ 199 px, підйом ≈ 0.45 с
-  GRAVITY: 1950,
-  JUMP_V: 880,
-  SPRING_V: 1450,         // пружина: ≈ 540 px
-  MAX_FALL: 1300,
+  // Стрибок: висота ≈ JUMP_V² / (2·GRAVITY) ≈ 203 px, підйом ≈ 0.52 с (повільніше, "плавніше" висить)
+  GRAVITY: 1500,
+  JUMP_V: 780,
+  SPRING_V: 1270,         // пружина: ≈ 540 px
+  MAX_FALL: 1100,
 
   // Рух вліво/вправо
-  MOVE_MAX: 330,
-  MOVE_ACCEL: 2600,
-  MOVE_FRICTION: 2400,
+  MOVE_MAX: 290,
+  MOVE_ACCEL: 2300,
+  MOVE_FRICTION: 2100,
 
   PLAYER_W: 40,
   PLAYER_H: 40,
@@ -27,40 +27,47 @@ export const CONFIG = {
   CAMERA_ANCHOR: 0.42,    // гравець тримається на 42% від верху екрана
 };
 
-// Рівні навмисно легкі. gapMax ≤ 0.7 × висоти стрибка (~199 px → ≤139) — правило зі скілу level-design.
+// Рівні навмисно легкі. gapMax ≤ 0.7 × висоти стрибка (~203 px → ≤142) — правило зі скілу level-design.
 // seed — фіксований, щоб рівень був однаковий для всіх (чесно для призів).
+// extraChance — частка рядів з додатковими платформами (вибір по ширині екрана);
+// coinChance — зірка над платформою основного шляху; sideCoinChance — зірка на/над додатковою.
 export const LEVELS = [
   {
-    seed: 1101, height: 3500,
-    gapMin: 70, gapMax: 115,
+    seed: 1101, height: 4200,
+    gapMin: 75, gapMax: 118,
     movingChance: 0, movingSpeed: 0,
-    breakChance: 0, springChance: 0.06, coinChance: 0.35,
+    breakChance: 0, springChance: 0.06,
+    extraChance: 0.55, coinChance: 0.3, sideCoinChance: 0.45,
   },
   {
-    seed: 2202, height: 5000,
-    gapMin: 80, gapMax: 130,
-    movingChance: 0.2, movingSpeed: 60,
-    breakChance: 0.15, springChance: 0.06, coinChance: 0.35,
+    seed: 2202, height: 5600,
+    gapMin: 85, gapMax: 130,
+    movingChance: 0.18, movingSpeed: 55,
+    breakChance: 0.3, springChance: 0.06,
+    extraChance: 0.65, coinChance: 0.25, sideCoinChance: 0.5,
   },
   {
-    seed: 3303, height: 6500,
-    gapMin: 90, gapMax: 135,
-    movingChance: 0.3, movingSpeed: 80,
-    breakChance: 0.25, springChance: 0.07, coinChance: 0.35,
+    seed: 3303, height: 7000,
+    gapMin: 95, gapMax: 138,
+    movingChance: 0.25, movingSpeed: 70,
+    breakChance: 0.4, springChance: 0.07,
+    extraChance: 0.7, coinChance: 0.22, sideCoinChance: 0.55,
   },
 ];
 
 // Тимчасова графіка (фігури). Коли графіку затвердять — покладіть файли в /assets
 // і впишіть шляхи нижче (наприклад player: 'assets/player.png'). Порожнє значення = фігура.
 export const SPRITES = {
-  player: 'assets/player.png', // вирізано з референсу: python3 tools/cutout.py <файл> assets/player.png 220
+  player: 'assets/boltik.svg', // офіційний Болтік (Figma «Матеріали for BOLT» → «Болтік — пухнастий»)
+  star: 'assets/star.png',     // офіційна жовта зірка — монетки
+  starRed: 'assets/star-red.png', // офіційна червона зірка — фініш
 };
 
 // Палітра з референсу: зелене хутро, чорні лінії, зірки кольоровим олівцем на білому.
 export const COLORS = {
   paper: '#ffffff',
   ink: '#111111',
-  fur: '#00c000',
+  fur: '#00c200',
   furPink: '#f6a9cf',
   starYellow: '#ffdc1f',
   starPink: '#f7b5d8',

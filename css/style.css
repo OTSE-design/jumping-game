@@ -1,11 +1,24 @@
+/* Roboto Mono — фірмовий шрифт кампанії (Figma «Матеріали for BOLT»). Apache 2.0, самохостинг.
+   Змінний шрифт: один файл на набір символів обслуговує всі товщини. */
+@font-face { font-family: "Roboto Mono"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("../assets/fonts/roboto-mono-cyrillic-ext.woff2") format("woff2");
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F; }
+@font-face { font-family: "Roboto Mono"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("../assets/fonts/roboto-mono-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Roboto Mono"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("../assets/fonts/roboto-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 /* Візуальна мова — з референсу: білий папір, зелене хутро, чорна туш, зірки кольоровим олівцем,
    тісна Гельветика і сірі прямокутні "ярлики" (як "Dishes"). Див. DESIGN.md. */
 :root {
   --paper: #ffffff;
   --ink: #111111;
   --ink-soft: #3d3d3d;
-  --fur: #00c000;
-  --fur-press: #00a300;
+  --fur: #00c200;        /* фірмовий зелений */
+  --fur-press: #00a600;
+  --fur-ink: #034f05;     /* текст на зеленому (бренд) */
   --chip: #e4e4e4;
   --chip-press: #d2d2d2;
   --star-red: #f01e1e;
@@ -13,7 +26,8 @@
   --star-pink: #f7b5d8;
   --star-yellow: #ffdc1f;
   --scrim: rgba(255, 255, 255, 0.82);
-  --font: 'Helvetica Neue', Helvetica, 'Nimbus Sans', Arial, sans-serif;
+  --font: 'Helvetica Neue', Helvetica, 'Nimbus Sans', Arial, sans-serif; /* великі заголовки */
+  --mono: 'Roboto Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace; /* текст, кнопки (бренд) */
   --tight: -0.04em;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -26,8 +40,8 @@ html, body {
   height: 100%;
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font);
-  letter-spacing: -0.02em;
+  font-family: var(--mono);
+  letter-spacing: 0;
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-user-select: none;
@@ -87,10 +101,9 @@ html, body {
 @media (prefers-reduced-motion: reduce) { #hud-coins.bump { animation: none; } }
 #hud-coins::before {
   content: '';
-  width: 14px;
-  height: 14px;
-  background: var(--star-yellow);
-  clip-path: polygon(50% 0, 63% 35%, 100% 38%, 71% 61%, 81% 100%, 50% 78%, 19% 100%, 29% 61%, 0 38%, 37% 35%);
+  width: 16px;
+  height: 16px;
+  background: url("../assets/star.png") center / contain no-repeat; /* офіційна жовта зірка */
 }
 .icon-btn {
   pointer-events: auto;
@@ -163,9 +176,11 @@ html, body {
 }
 @keyframes bob { 50% { transform: translateY(-8px) rotate(-3deg); } }
 @media (prefers-reduced-motion: reduce) { .hero { animation: none; } }
+#screen-menu h1, #screen-menu .sub { text-align: center; }
 
 h1, h2 {
   margin: 0;
+  font-family: var(--font);
   font-weight: 700;
   letter-spacing: var(--tight);
   line-height: 0.95;
@@ -189,7 +204,7 @@ p { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: var(--ink-soft); 
   font: inherit;
   font-size: 20px;
   font-weight: 500;
-  letter-spacing: var(--tight);
+  letter-spacing: 0;
   background: var(--chip);
   color: var(--ink);
   text-decoration: none;
@@ -201,7 +216,7 @@ p { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: var(--ink-soft); 
 .btn:disabled { cursor: default; }
 
 /* Головна дія — зелена, як хутро */
-.btn-big { min-height: 64px; font-size: 28px; font-weight: 700; background: var(--fur); }
+.btn-big { min-height: 64px; font-size: 28px; font-weight: 700; background: var(--fur); color: var(--fur-ink); font-family: var(--font); letter-spacing: var(--tight); }
 .btn-big:active { background: var(--fur-press); }
 .btn-secondary { background: var(--chip); }
 .btn-small { min-height: 44px; font-size: 16px; background: transparent; box-shadow: inset 0 0 0 2px var(--chip); }
@@ -251,7 +266,7 @@ p { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: var(--ink-soft); 
   gap: 4px;
   pointer-events: none;
 }
-.ready-text strong { font-size: 24px; font-weight: 700; letter-spacing: var(--tight); }
+.ready-text strong { font-size: 24px; font-weight: 700; letter-spacing: var(--tight); font-family: var(--font); }
 .ready-text small { font-size: 14px; opacity: 0.8; }
 .ready-text small[hidden] { display: none; }
 

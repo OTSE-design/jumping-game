@@ -1,7 +1,7 @@
 import { CONFIG as C, LEVELS, SPRITES, COLORS } from './config.js';
 import { createSim, begin, step, progress, createRecorder, record, finishRecord, VIEW_H_MIN, VIEW_H_MAX } from './sim.js';
 import { levelPoints, runPoints, SCORE } from './score.js';
-import { drawPlatform, drawCoin, drawBackground } from './art.js';
+import { drawPlatform, drawCoin, drawBackground, setArtImage } from './art.js';
 import { t, applyI18n } from './i18n.js';
 import { sfx, unlockAudio, isMuted, toggleMuted } from './audio.js';
 import { track, sourceParams } from './analytics.js';
@@ -26,7 +26,16 @@ const images = {};
 for (const [key, src] of Object.entries(SPRITES)) {
   if (!src) continue;
   const img = new Image();
-  img.onload = () => (images[key] = img);
+  img.onload = () => {
+    // Растеризуємо один раз (SVG Болтіка — тисячі вузлів; малювати його щокадру дорого)
+    const h = key === 'player' ? C.PLAYER_DRAW_H * 3 : img.height;
+    const c = document.createElement('canvas');
+    c.height = h;
+    c.width = Math.round((img.width / img.height) * h);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    images[key] = c;
+    setArtImage(key, c);
+  };
   img.src = src;
 }
 

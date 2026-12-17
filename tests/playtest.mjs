@@ -10,6 +10,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { chooseAxis } from './bot-policy.mjs';
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -24,7 +25,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const { BACKEND } = await import('../js/config.js');
 const { replay } = await import('../js/sim.js');
 const { runPoints, amountFor } = await import('../js/score.js');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
 
 const server = createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
@@ -140,11 +141,12 @@ async function botPlay(levelIndex, timeoutMs, first) {
     window.__game.beginPlay();
   }, { i: levelIndex, first });
   return page.evaluate(
-    ({ timeoutMs }) =>
-      new Promise((resolve) => {
+    async ({ timeoutMs, src }) => {
+      const CFG = (await import('./js/config.js')).CONFIG;
+      const choose = new Function('return ' + src)();
+      const mem = {};
+      return new Promise((resolve) => {
         const g = window.__game;
-        const W = 360;
-        const G = 1950;
         const t0 = performance.now();
         let falls = 0;
         const tick = () => {
@@ -152,31 +154,13 @@ async function botPlay(levelIndex, timeoutMs, first) {
           if (s === 'complete' || s === 'win') return resolve({ ok: true, falls, coins: g.coins, ms: performance.now() - t0 });
           if (s === 'fail') return resolve({ ok: false, falls: 1, reason: 'fell', y: g.player.y });
           if (performance.now() - t0 > timeoutMs) return resolve({ ok: false, reason: 'timeout', y: g.player.y });
-          const p = g.player;
-          const feet = p.y + p.h;
-          const apex = p.vy < 0 ? feet - (p.vy * p.vy) / (2 * G) : feet;
-          const solid = g.level.platforms.filter((pl) => pl.type !== 'break' && !pl.broken);
-          // кандидати: вище ніг і нижче за апекс (з запасом)
-          let target = null;
-          for (const pl of solid) {
-            if (pl.y < feet - 4 && pl.y > apex + 12 && (!target || pl.y < target.y)) target = pl;
-          }
-          if (!target) {
-            // падаємо: найближча платформа під ногами
-            for (const pl of solid) if (pl.y >= feet && (!target || pl.y < target.y)) target = pl;
-          }
-          if (target) {
-            const tx = target.x + target.w / 2;
-            let dx = tx - (p.x + p.w / 2);
-            if (dx > W / 2) dx -= W;
-            if (dx < -W / 2) dx += W;
-            g.setAxis(Math.abs(dx) < 6 ? 0 : Math.sign(dx));
-          } else g.setAxis(0);
+          g.setAxis(choose(g.player, g.level, CFG, mem, false));
           requestAnimationFrame(tick);
         };
         tick();
-      }),
-    { timeoutMs },
+      });
+    },
+    { timeoutMs, src: chooseAxis.toString() },
   );
 }
 

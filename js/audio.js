@@ -40,7 +40,9 @@ function tone(freq, dur, { type = 'square', vol = 0.06, to = null, delay = 0 } =
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t0);
   if (to) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
-  gain.gain.setValueAtTime(vol, t0);
+  // м'яка атака 6 мс: без "клацання" на початку звуку
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.006);
   gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   osc.connect(gain).connect(a.destination);
   osc.start(t0);
@@ -48,10 +50,10 @@ function tone(freq, dur, { type = 'square', vol = 0.06, to = null, delay = 0 } =
 }
 
 export const sfx = {
-  // стрибок звучить кожні пів секунди — тихо і щоразу трохи інакше, щоб не набрид
+  // стрибок звучить кожні пів секунди: м'яка синусоїда, тихо і щоразу трохи інакше, щоб не набрид
   jump: () => {
-    const k = 0.94 + Math.random() * 0.12;
-    tone(470 * k, 0.08, { to: 740 * k, vol: 0.026 });
+    const k = 0.95 + Math.random() * 0.1;
+    tone(400 * k, 0.11, { type: 'sine', to: 600 * k, vol: 0.05 });
   },
   spring: () => tone(320, 0.3, { type: 'triangle', to: 1300, vol: 0.08 }),
   break: () => tone(180, 0.18, { type: 'sawtooth', to: 60, vol: 0.05 }),

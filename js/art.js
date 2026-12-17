@@ -6,6 +6,17 @@ import { COLORS } from './config.js';
 const RES = 3; // роздільність кешу відносно логічних пікселів
 const cache = new Map();
 
+// Офіційні растрові елементи (зірки з Figma); поки не завантажились — малюємо процедурні
+const IMG = {};
+export function setArtImage(key, img) {
+  IMG[key] = img;
+}
+export const artImage = (key) => IMG[key];
+function drawImg(ctx, img, cx, cy, h) {
+  const w = (img.width / img.height) * h;
+  ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+}
+
 function rng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -186,10 +197,11 @@ export function drawPlatform(ctx, pl, idx) {
       fur(g, capsule(pl.w + 30, 22, 3).map(([x, y]) => [x - 15, y]), COLORS.fur, rnd, [4, 8]);
     });
     blit(ctx, s, pl.x, pl.y);
-    const big = starSprite({ key: 'finish-red', size: 64, points: 8, inner: 0.5, color: COLORS.starRed, outline: COLORS.starBlue, seed: 5 });
-    blit(ctx, big, pl.x + pl.w / 2 - 32, pl.y - 70);
-    blit(ctx, starSprite({ key: 'finish-pink', size: 30, points: 6, inner: 0.42, color: COLORS.starPink, seed: 6 }), pl.x + pl.w / 2 - 80, pl.y - 40);
-    blit(ctx, starSprite({ key: 'finish-yellow', size: 30, points: 5, inner: 0.5, color: COLORS.starYellow, seed: 8 }), pl.x + pl.w / 2 + 52, pl.y - 48);
+    if (IMG.starRed) drawImg(ctx, IMG.starRed, pl.x + pl.w / 2, pl.y - 42, 80);
+    else blit(ctx, starSprite({ key: 'finish-red', size: 64, points: 8, inner: 0.5, color: COLORS.starRed, outline: COLORS.starBlue, seed: 5 }), pl.x + pl.w / 2 - 32, pl.y - 70);
+    // супутні зірки — рожева й синя (не жовта: жовта = монетка)
+    blit(ctx, starSprite({ key: 'finish-pink', size: 30, points: 6, inner: 0.42, color: COLORS.starPink, seed: 6 }), pl.x + pl.w / 2 - 84, pl.y - 40);
+    blit(ctx, starSprite({ key: 'finish-blue', size: 24, points: 8, inner: 0.42, color: COLORS.starBlue, seed: 8 }), pl.x + pl.w / 2 + 58, pl.y - 48);
     return;
   }
 
@@ -259,16 +271,20 @@ export function drawPlatform(ctx, pl, idx) {
 
 export function drawCoin(ctx, c, time) {
   const bob = Math.sin(time * 4 + c.x) * 3;
-  const s = starSprite({ key: 'coin', size: 24, points: 5, inner: 0.5, color: COLORS.starYellow, seed: 21 });
   ctx.save();
   ctx.translate(c.x, c.y + bob);
   ctx.rotate(Math.sin(time * 2 + c.y) * 0.25);
-  blit(ctx, s, -12, -12);
+  if (IMG.star) {
+    drawImg(ctx, IMG.star, 0, 0, 28); // офіційна зірка, трохи більша — блідіша за процедурну
+  } else {
+    blit(ctx, starSprite({ key: 'coin', size: 24, points: 5, inner: 0.5, color: COLORS.starYellow, seed: 21 }), -12, -12);
+  }
   ctx.restore();
 }
 
-// Розсип дрібних зірок на фоні (паралакс 0.5) — з того ж світу, що й персонаж
-const DECOR = [COLORS.starPink, COLORS.starYellow, COLORS.starBlue, COLORS.starRed];
+// Розсип дрібних зірок на фоні (паралакс 0.5) — з того ж світу, що й персонаж.
+// Без жовтого: жовта зірка = та, яку збирають, фон не має бути на неї схожим.
+const DECOR = [COLORS.starPink, COLORS.starBlue];
 export function drawBackground(ctx, camY, viewH, W) {
   const band = 260;
   const par = 0.5;
@@ -276,14 +292,14 @@ export function drawBackground(ctx, camY, viewH, W) {
   const first = Math.floor(top / band) - 1;
   const last = Math.floor((top + viewH) / band) + 1;
   ctx.save();
-  ctx.globalAlpha = 0.45;
+  ctx.globalAlpha = 0.3;
   for (let b = first; b <= last; b++) {
     const rnd = rng(5000 + b * 13);
     for (let k = 0; k < 2; k++) {
       const x = 20 + rnd() * (W - 40);
       const y = b * band + rnd() * band - top + camY;
       const ci = Math.floor(rnd() * DECOR.length);
-      const s = starSprite({ key: `bg${ci}`, size: 16, points: ci === 2 ? 8 : 5, inner: 0.45, color: DECOR[ci], seed: 40 + ci });
+      const s = starSprite({ key: `bg${ci}`, size: 11, points: ci === 1 ? 8 : 6, inner: 0.4, color: DECOR[ci], seed: 40 + ci });
       blit(ctx, s, x, y);
     }
   }

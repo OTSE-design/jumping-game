@@ -4,10 +4,11 @@
   "type": "module",
   "description": "Dev tools only (Supabase CLI). The game itself has no build step.",
   "scripts": {
-    "test": "node tests/replay.test.mjs && node tests/db.test.mjs && node tests/playtest.mjs",
+    "test": "node tests/replay.test.mjs && node tests/bots.mjs && node tests/db.test.mjs && node tests/playtest.mjs",
     "test:replay": "node tests/replay.test.mjs",
     "test:db": "node tests/db.test.mjs",
     "test:play": "node tests/playtest.mjs",
+    "test:bots": "node tests/bots.mjs",
     "sync": "bash tools/sync-shared.sh",
     "test:live": "node tests/live-smoke.mjs"
   },

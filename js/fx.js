@@ -2,7 +2,7 @@
 // Нічого тут не впливає на sim.js — сервер перепрограє гру без цього файлу, тож бали не змінюються.
 // Час — реальний (dt кадру), частинки живуть у світових координатах (як платформи).
 import { COLORS } from './config.js';
-import { starSprite, furBall } from './art.js';
+import { starSprite, furBall, artImage } from './art.js';
 
 const MAX = 160; // стеля частинок: на слабкому телефоні не просідаємо
 const parts = [];
@@ -12,6 +12,8 @@ const STAR_COLORS = [COLORS.starYellow, COLORS.starPink, COLORS.starBlue, COLORS
 const rand = (a, b) => a + Math.random() * (b - a);
 
 function miniStar(ci) {
+  const img = ci === 0 && artImage('star');
+  if (img) return { canvas: img, w: 12 * (img.width / img.height), h: 12, pad: 0 };
   return starSprite({ key: `fx${ci}`, size: 12, points: ci === 2 ? 8 : 5, inner: 0.45, color: STAR_COLORS[ci], seed: 60 + ci });
 }
 
