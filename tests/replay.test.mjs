@@ -15,28 +15,17 @@ for (const f of ['config', 'level', 'sim', 'score']) {
   );
 }
 
-// Простий бот (як у playtest): летить до найвищої досяжної надійної платформи.
-function botAxis(s) {
-  const p = s.player;
-  const feet = p.y + p.h;
-  const apex = p.vy < 0 ? feet - (p.vy * p.vy) / (2 * 1950) : feet;
-  const solid = s.level.platforms.filter((pl) => pl.type !== 'break' && !pl.broken);
-  let target = null;
-  for (const pl of solid) if (pl.y < feet - 4 && pl.y > apex + 12 && (!target || pl.y < target.y)) target = pl;
-  if (!target) for (const pl of solid) if (pl.y >= feet && (!target || pl.y < target.y)) target = pl;
-  if (!target) return 0;
-  let dx = target.x + target.w / 2 - (p.x + p.w / 2);
-  if (dx > 180) dx -= 360;
-  if (dx < -180) dx += 360;
-  return Math.abs(dx) < 6 ? 0 : Math.sign(dx);
-}
+// Бот зі спільною політикою (tests/bot-policy.mjs) — той самий, що в bots/playtest.
+import { CONFIG as C } from '../js/config.js';
+import { chooseAxis } from './bot-policy.mjs';
 
 function play(lv, vh) {
   const s = createSim(lv, vh);
   const rec = createRecorder(lv, vh);
   begin(s);
+  const mem = {};
   while (s.status === 'playing' && s.tick < 120 * 120) {
-    const a = botAxis(s);
+    const a = chooseAxis(s.player, s.level, C, mem, false);
     record(rec, s, a);
     step(s, a);
   }

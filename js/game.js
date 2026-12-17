@@ -108,6 +108,7 @@ function startLevel(i, opts = {}) {
   state = 'ready';
   showScreen('ready');
   $('ready-hint-keys').hidden = matchMedia('(pointer: coarse)').matches;
+  $('ready-tip').textContent = t('tip' + (levelIndex + 1));
   track('level_start', { level: i + 1 });
 }
 
@@ -168,7 +169,14 @@ function completeLevel() {
 
   $('complete-title').textContent = t('completeTitle', { n: levelIndex + 1 });
   $('complete-points').textContent = t('levelPoints', { p: pts.total });
-  $('complete-detail').textContent = t('levelPointsDetail', { b: pts.base, c: pts.coins, s: pts.speed });
+  // частини розбивки не рвемо посередині: кожна — у своєму span
+  const detail = t('levelPointsDetail', { b: pts.base, n: pts.coins / SCORE.coin, k: SCORE.coin, c: pts.coins, s: pts.speed });
+  $('complete-detail').replaceChildren(...detail.split(' · ').flatMap((part, i) => {
+    const seg = document.createElement('span');
+    seg.className = 'seg';
+    seg.textContent = part;
+    return i ? [' · ', seg] : [seg];
+  }));
   $('complete-total').textContent = inRun ? t('runTotal', { p: runPoints(run.results.map((r) => ({ lv: r.lv, ticks: r.ticks, coins: r.c }))) }) : t('practiceNote');
   $('btn-next').hidden = levelIndex === LEVELS.length - 1;
   setTimeout(() => showScreen('complete'), 500);
@@ -293,7 +301,7 @@ function onCoin() {
   sfx.coin(combo);
   fx.burst(c.x, c.y, { n: 7, colors: [0, 0, 1], speed: [90, 200] });
   if (state === 'playing') {
-    fx.popText(c.x, c.y - 34, `+${SCORE.coin}`);
+    fx.popText(c.x, c.y - 34, t('coinPop', { p: SCORE.coin }));
     bumpCoins();
   }
 }
@@ -449,8 +457,10 @@ function syncMenu() {
 }
 
 function syncSoundButton() {
-  $('btn-sound').innerHTML = (isMuted() ? ICONS.soundOff : ICONS.soundOn) + `<span>${t('sound')}</span>`;
-  $('btn-sound').setAttribute('aria-pressed', String(!isMuted()));
+  for (const b of document.querySelectorAll('.js-sound')) {
+    b.innerHTML = (isMuted() ? ICONS.soundOff : ICONS.soundOn) + `<span>${t(isMuted() ? 'soundOff' : 'soundOn')}</span>`;
+    b.setAttribute('aria-pressed', String(!isMuted()));
+  }
 }
 
 $('btn-play').onclick = () => {
@@ -472,10 +482,12 @@ $('btn-mycode').onclick = () => {
 };
 $('btn-mycode-back').onclick = goMenu;
 $('btn-levels-back').onclick = goMenu;
-$('btn-sound').onclick = () => {
-  toggleMuted();
-  syncSoundButton();
-};
+for (const b of document.querySelectorAll('.js-sound')) {
+  b.onclick = () => {
+    toggleMuted();
+    syncSoundButton();
+  };
+}
 $('btn-pause').onclick = pause;
 $('btn-resume').onclick = resume;
 $('btn-restart').onclick = () => startLevel(levelIndex, { practice });

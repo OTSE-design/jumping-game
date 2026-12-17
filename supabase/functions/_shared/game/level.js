@@ -100,7 +100,8 @@ export function buildLevel(def) {
       // стовпчик над пружиною: летиш крізь нього
       const sx = x + pl.spring.ox + pl.spring.w / 2;
       for (const k of [0.3, 0.5, 0.7]) coins.push({ x: sx, y: y - SPRING_H * k, taken: false });
-    } else if (!isMoving && rnd() < def.coinChance) {
+    } else if (!isMoving && (count <= 2 || rnd() < def.coinChance)) {
+      // перші два ряди — завжди із зіркою: гравець бачить мету з першої секунди
       coinAbove(pl, 0.5, 0.85);
     }
 
@@ -118,6 +119,7 @@ export function buildLevel(def) {
       if (ex < 0) break;
       taken.push([ex, ex + PW]);
       const ey = y + range(-0.25, 0.25) * gap;
+      if (ey < -def.height + 50) break; // не впритул до фінішу (інакше стоїш над ним і не торкаєшся)
       const isBreak = canSpecial && rnd() < def.breakChance;
       const isMov = !isBreak && canSpecial && rnd() < def.movingChance * 0.5;
       const xp = { x: ex, y: ey, w: PW, h: C.PLATFORM_H, type: isBreak ? 'break' : isMov ? 'moving' : 'normal' };
@@ -126,7 +128,7 @@ export function buildLevel(def) {
       // зірка-нагорода: над звичайною боковою — у межах стрибка з неї; на ламкій — просто на ній
       // (береш, коли проламуєшся: ризик), бо від ламкої не відскакуєш
       if (!isMov && rnd() < def.sideCoinChance) {
-        if (isBreak) coins.push({ x: ex + PW / 2, y: ey - 18, taken: false });
+        if (isBreak) coins.push({ x: ex + PW / 2, y: ey - 18, taken: false, onBreak: true });
         else coinAbove(xp, 0.35, 0.7);
       }
     }
@@ -135,5 +137,34 @@ export function buildLevel(def) {
   const finishY = -def.height;
   platforms.push({ x: 0, y: finishY, w: W, h: 22, type: 'finish' });
 
-  return { platforms, coins, finishY, height: def.height };
+  return { platforms, coins: tidyCoins(coins, platforms, JUMP_H, SPRING_H), finishY, height: def.height };
+}
+
+// Прибирання зірок після генерації:
+//  1) зірка не лежить на коробці платформи (піднімаємо над нею);
+//  2) кожна зірка має нерухому опору знизу в межах стрибка (або пружину) — інакше "висить у повітрі".
+//     Зірки на ламких платформах — виняток: їх беруть, проламуючись.
+const COIN_R = 14;
+function tidyCoins(coins, platforms, JUMP_H, SPRING_H) {
+  const solid = platforms.filter((p) => p.type === 'normal' || p.type === 'ground');
+  const out = [];
+  for (const c of coins) {
+    if (!c.onBreak) {
+      for (let i = 0; i < 4; i++) {
+        const hit = platforms.find((p) => p.type !== 'finish' &&
+          c.x + COIN_R > p.x && c.x - COIN_R < p.x + p.w &&
+          c.y + COIN_R > p.y - 4 && c.y - COIN_R < p.y + p.h);
+        if (!hit) break;
+        c.y = hit.y - COIN_R - 10;
+      }
+      const reach = (p) => {
+        const h = p.spring ? SPRING_H : JUMP_H * 0.92;
+        const dx = Math.abs(c.x - (p.x + p.w / 2));
+        return c.y < p.y && p.y - c.y <= h && dx <= p.w / 2 + 50;
+      };
+      if (!solid.some(reach)) continue;
+    }
+    out.push({ x: c.x, y: c.y, taken: false });
+  }
+  return out;
 }

@@ -25,9 +25,9 @@
   --star-blue: #1f2fe8;
   --star-pink: #f7b5d8;
   --star-yellow: #ffdc1f;
-  --scrim: rgba(255, 255, 255, 0.82);
+  --scrim: rgba(255, 255, 255, 0.92);
   --font: 'Helvetica Neue', Helvetica, 'Nimbus Sans', Arial, sans-serif; /* великі заголовки */
-  --mono: 'Roboto Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace; /* текст, кнопки (бренд) */
+  --mono: 'Roboto Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace; /* текст (бренд); кнопки й заголовки — --font */
   --tight: -0.04em;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -158,6 +158,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  text-align: center;
   animation: rise 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes rise {
@@ -176,7 +177,6 @@ html, body {
 }
 @keyframes bob { 50% { transform: translateY(-8px) rotate(-3deg); } }
 @media (prefers-reduced-motion: reduce) { .hero { animation: none; } }
-#screen-menu h1, #screen-menu .sub { text-align: center; }
 
 h1, h2 {
   margin: 0;
@@ -202,9 +202,10 @@ p { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: var(--ink-soft); 
   border-radius: 2px;
   padding: 12px 16px;
   font: inherit;
+  font-family: var(--font); /* усі кнопки — одним шрифтом (Helvetica), текст — Roboto Mono */
   font-size: 20px;
-  font-weight: 500;
-  letter-spacing: 0;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   background: var(--chip);
   color: var(--ink);
   text-decoration: none;
@@ -216,7 +217,7 @@ p { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: var(--ink-soft); 
 .btn:disabled { cursor: default; }
 
 /* Головна дія — зелена, як хутро */
-.btn-big { min-height: 64px; font-size: 28px; font-weight: 700; background: var(--fur); color: var(--fur-ink); font-family: var(--font); letter-spacing: var(--tight); }
+.btn-big { min-height: 64px; font-size: 28px; font-weight: 700; background: var(--fur); color: var(--fur-ink); letter-spacing: var(--tight); }
 .btn-big:active { background: var(--fur-press); }
 .btn-secondary { background: var(--chip); }
 .btn-small { min-height: 44px; font-size: 16px; background: transparent; box-shadow: inset 0 0 0 2px var(--chip); }
@@ -233,7 +234,7 @@ p { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: var(--ink-soft); 
 .level-btn.locked { background: var(--chip); color: #8a8a8a; }
 
 /* ---------- Екран "торкнись, щоб почати" ---------- */
-.screen-ready { background: rgba(255, 255, 255, 0.35); padding: 0; flex-direction: column; }
+.screen-ready { background: rgba(255, 255, 255, 0.12); padding: 0; flex-direction: column; justify-content: flex-start; padding-top: calc(var(--safe-top) + 72px); }
 .ready-zones { position: absolute; inset: 0; display: flex; }
 .zone {
   flex: 1;
@@ -245,11 +246,22 @@ p { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: var(--ink-soft); 
   padding-bottom: calc(var(--safe-bottom) + 90px);
   color: var(--ink);
   font-weight: 500;
-  font-size: 18px;
+  font-size: 16px;
   letter-spacing: var(--tight);
 }
-.zone span { background: var(--chip); padding: 6px 10px 5px; border-radius: 2px; }
-.zone + .zone { border-left: 2px dashed var(--ink); }
+.prize-small .seg { white-space: nowrap; }
+.zone span { background: var(--chip); padding: 6px 8px 5px; border-radius: 2px; white-space: nowrap; }
+.zone:last-child span { margin-right: 14px; } /* не залазити на смужку прогресу справа */
+/* роздільник лише внизу, де лежать пальці, — не перекреслює персонажа і HUD */
+.zone + .zone { position: relative; }
+.zone + .zone::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  bottom: calc(var(--safe-bottom) + 12px);
+  height: 70px; /* під підказками, нижче персонажа */
+  border-left: 2px dashed var(--ink);
+}
 .arrow { width: 40px; height: 40px; animation: nudge 1s ease-in-out infinite; }
 .zone:first-child .arrow { animation-direction: reverse; }
 @keyframes nudge { 50% { transform: translateX(6px); } }
@@ -267,7 +279,8 @@ p { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: var(--ink-soft); 
   pointer-events: none;
 }
 .ready-text strong { font-size: 24px; font-weight: 700; letter-spacing: var(--tight); font-family: var(--font); }
-.ready-text small { font-size: 14px; opacity: 0.8; }
+.ready-text small { font-size: 14px; opacity: 0.85; max-width: 280px; }
+.ready-text small:empty { display: none; }
 .ready-text small[hidden] { display: none; }
 
 /* ---------- Приз ---------- */

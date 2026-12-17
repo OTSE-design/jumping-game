@@ -37,7 +37,7 @@ export const LEVELS = [
     gapMin: 75, gapMax: 118,
     movingChance: 0, movingSpeed: 0,
     breakChance: 0, springChance: 0.06,
-    extraChance: 0.55, coinChance: 0.3, sideCoinChance: 0.45,
+    extraChance: 0.55, coinChance: 0.42, sideCoinChance: 0.5,
   },
   {
     seed: 2202, height: 5600,
