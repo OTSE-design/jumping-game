@@ -3,6 +3,9 @@
 Мобільна 2D-гра в стилі вертикального джампера (HTML5 Canvas, без рушія) для промо через Instagram.
 Переможці отримують реальні призи. Код: `index.html`, `css/`, `js/`. Усі налаштування — `js/config.js`.
 
+Частина кампанії China Hi × Bolt Food разом із Telegram-ботом «Листівки від Болтика» (`OTSE-design/listivka-bot`).
+Спільна картина (адреси, дані, дати, бренд, питання до клієнта) — `docs/CAMPAIGN.md`; той самий файл є в репозиторії бота.
+
 ## Скіли проєкту (`.claude/skills/`)
 
 - Геймдев (gamedev-skills/awesome-gamedev-agent-skills): почни з `router`; для цієї гри головні —
