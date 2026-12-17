@@ -87,13 +87,39 @@ async function claim(body: Record<string, unknown>, req: Request) {
     p_user: user.id,
     p_phone: user.phone,
   });
+  if (r && !r.error && r.code) {
+    if (body.news === true) await newsConsent(user.id, user.phone);
+    return json({ ...r, bolt: await boltCode(user.id, r.amount) });
+  }
   return rpcResult(r);
+}
+
+// Згода на розсилку (галочка, поки вимкнена). Сервер записує її, лише коли
+// settings.news_optin_enabled = true; помилка не заважає видати код.
+async function newsConsent(userId: string, phone: string) {
+  try {
+    await rpc('save_news_consent', { p_user: userId, p_phone: phone });
+  } catch (e) {
+    console.error('save_news_consent', e);
+  }
+}
+
+// Промокод Bolt Food до нашого коду. Помилка тут не заважає видати наш код.
+async function boltCode(userId: string, amount: unknown) {
+  try {
+    return (await rpc('bolt_code_for', { p_user: userId, p_amount: Number(amount) })) ?? null;
+  } catch (e) {
+    console.error('bolt_code_for', e);
+    return null;
+  }
 }
 
 async function me(req: Request) {
   const user = await currentUser(req);
   if (!user) return fail('no_session', 401);
-  return json(await rpc('my_code', { p_user: user.id }));
+  const r = await rpc('my_code', { p_user: user.id });
+  if (r && r.code) return json({ ...r, bolt: await boltCode(user.id, r.amount) });
+  return json(r);
 }
 
 Deno.serve(async (req) => {

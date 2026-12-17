@@ -56,7 +56,17 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
 // ---------- Імітація сервера Supabase (та сама логіка перевірки, що в supabase/functions/game) ----------
-const mock = { runs: new Map(), finish: null, claims: 0, events: [] };
+const mock = { runs: new Map(), finish: null, claims: 0, events: [], news: [] };
+// NEWS_OPTIN=1 — перевірити галочку розсилки так, ніби її вже увімкнули в config.js
+const NEWS = process.env.NEWS_OPTIN === '1';
+if (NEWS) {
+  await page.route('**/js/config.js', async (route) => {
+    const res = await route.fetch();
+    const src = (await res.text()).replace('newsOptIn: false', 'newsOptIn: true');
+    if (!src.includes('newsOptIn: true')) throw new Error('newsOptIn flag not found in config.js');
+    return route.fulfill({ response: res, body: src });
+  });
+}
 await page.route(BACKEND.url + '/**', async (route) => {
   const req = route.request();
   const url = new URL(req.url());
@@ -98,7 +108,8 @@ await page.route(BACKEND.url + '/**', async (route) => {
     if (body.action === 'claim') {
       if (req.headers().authorization !== 'Bearer user-jwt') return reply(401, { error: 'no_session' });
       mock.claims++;
-      return reply(200, { code: 'JG-TEST-2026', amount: mock.finish.amount, expires_at: '2027-01-06T21:59:59Z', kept_better: false });
+      mock.news.push(body.news);
+      return reply(200, { code: 'JG-TEST-2026', amount: mock.finish.amount, expires_at: '2027-01-20T21:59:59Z', kept_better: false, bolt: { code: 'BOLTTEST300', amount: mock.finish.amount } });
     }
   }
   return reply(404, { error: 'unmocked ' + url.pathname });
@@ -191,6 +202,18 @@ else {
   if (!shown.includes(String(r.points))) fail(`win screen shows "${shown}", expected ${r.points} points`);
 }
 
+// Галочка розсилки: вимкнена в config — її немає; увімкнена — не позначена, доки гравець не обере
+const optin = await page.$('#prize .prize-optin input');
+if (!NEWS && optin) fail('newsletter checkbox is shown while PRIZE.newsOptIn is false');
+if (NEWS) {
+  if (!optin) fail('newsletter checkbox missing with NEWS_OPTIN=1');
+  else if (await optin.isChecked()) fail('newsletter checkbox must start unchecked');
+  else {
+    if (process.env.SHOT_PHONE) await page.screenshot({ path: process.env.SHOT_PHONE });
+    await optin.check();
+  }
+}
+
 // Вхід за телефоном (тестовий номер) і код
 await page.fill('#prize input[type=tel]', '+380 00 000 00 01');
 await page.click('#prize button[type=submit]');
@@ -204,8 +227,12 @@ const code = await page.waitForSelector('#prize .prize-code', { timeout: 5000 })
 if (code !== 'JG-TEST-2026') fail(`prize code missing: ${code}`);
 else console.log(`Prize screen OK, code ${code}, QR ${(await page.$('#prize .prize-qr svg')) ? 'rendered' : 'MISSING'}`);
 if (!(await page.$('#prize .prize-qr svg'))) fail('QR missing');
+const bolt = await page.$eval('#prize .prize-card-bolt .prize-code', (e) => e.textContent).catch(() => null);
+if (bolt !== 'BOLTTEST300') fail(`Bolt promo code missing: ${bolt}`);
+else console.log(`Bolt promo card OK: ${bolt}`);
 if (!mock.events.includes('visit') || !mock.events.includes('play') || !mock.events.includes('finish')) fail(`analytics events missing: ${mock.events}`);
 await page.screenshot({ path: process.env.SHOT || '/dev/null' }).catch(() => {});
+if (process.env.SHOT2) await page.$eval('#prize .prize-card-bolt', (e) => e.scrollIntoView({ block: 'center' })).then(() => page.screenshot({ path: process.env.SHOT2 })).catch(() => {});
 
 // 4xx від імітації сервера (навмисно неправильний SMS-код) браузер пише в консоль — це очікувано
 const realErrors = errors.filter((e) => !/Failed to load resource: the server responded with a status of 4\d\d/.test(e));

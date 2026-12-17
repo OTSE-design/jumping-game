@@ -7,6 +7,7 @@ import { t } from './i18n.js';
 import { store } from './storage.js';
 import { api, normalizePhone, ApiError } from './api.js';
 import { track } from './analytics.js';
+import { PRIZE } from './config.js';
 
 function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
@@ -70,12 +71,36 @@ async function codeCard(c) {
   return card;
 }
 
+// Промокод Bolt Food: окремий код для застосунку (видає сервер, якщо Bolt дав коди).
+function boltCard(b) {
+  const copy = el('button', { type: 'button', class: 'btn btn-small' }, t('copy'));
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(b.code);
+      copy.textContent = t('copied');
+      track('bolt_code_copied', {});
+    } catch {
+      copy.remove();
+    }
+  };
+  return el('div', { class: 'prize-card prize-card-bolt' },
+    b.amount ? el('div', { class: 'prize-amount' }, `−${b.amount} ₴`) : null,
+    el('div', { class: 'prize-label' }, t('boltLabel')),
+    el('div', { class: 'prize-code' }, b.code),
+    el('p', { class: 'prize-small' }, t('boltHow')),
+    copy,
+  );
+}
+
 async function showCode(container, c, note) {
   container.replaceChildren();
   if (note) container.append(el('p', { class: 'prize-note' }, note));
   container.append(await codeCard(c));
-  container.append(el('p', { class: 'prize-how' }, t('howToUse')));
+  const bolt = c.bolt && c.bolt.code ? c.bolt : null;
+  container.append(el('p', { class: 'prize-how' }, t(bolt ? 'howToUseVenue' : 'howToUse')));
+  // правила стосуються нашого коду, тому стоять одразу під ним, до картки Bolt
   container.append(el('p', { class: 'prize-small' }, t('codeRules')));
+  if (bolt) container.append(boltCard(bolt));
 }
 
 // ---------- Вхід за телефоном ----------
@@ -108,6 +133,12 @@ function phoneStep(container, onDone) {
   const consent = el('p', { class: 'prize-small' }, t('consent'),
     el('a', { href: 'privacy/', target: '_blank', rel: 'noopener' }, t('privacyLink')), '.');
   container.append(el('p', {}, t('phoneWhy')), form, msg, consent);
+  if (PRIZE.newsOptIn) {
+    // не позначено за замовчуванням: згода на розсилку має бути окремою і добровільною
+    const box = el('input', { type: 'checkbox', onchange: () => store.set('newsOptIn', box.checked) });
+    box.checked = store.get('newsOptIn', false) === true;
+    container.append(el('label', { class: 'prize-optin prize-small' }, box, t('newsOptIn')));
+  }
   input.focus();
 }
 
@@ -146,7 +177,7 @@ function otpStep(container, phone, onDone) {
 async function claimStep(container, pending) {
   container.replaceChildren(el('p', { class: 'prize-msg' }, t('issuing')));
   try {
-    const c = await api.claim(pending);
+    const c = await api.claim(pending, PRIZE.newsOptIn && store.get('newsOptIn', false) === true);
     store.set('pendingClaim', null);
     track('code_issued', { amount: c.amount, kept: c.kept_better });
     const note = c.kept_better ? t('keptBetter', { a: c.amount }) : null;

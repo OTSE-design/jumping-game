@@ -113,8 +113,10 @@ export const api = {
       timeout: 30000,
     });
   },
-  claim(run) {
-    return request('/functions/v1/game', { body: { action: 'claim', run_id: run.id, token: run.token }, auth: true });
+  claim(run, news = false) {
+    const body = { action: 'claim', run_id: run.id, token: run.token };
+    if (news) body.news = true;
+    return request('/functions/v1/game', { body, auth: true });
   },
   myCode() {
     return request('/functions/v1/game', { body: { action: 'me' }, auth: true });

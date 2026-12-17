@@ -127,13 +127,35 @@ assert.equal(fun.length, 3);
 assert.equal(fun[0].visitors, 2);
 assert.ok(fun[0].codes >= 4);
 
+// 15. промокоди Bolt: порожня таблиця — нічого; потім один код на людину, за сумою
+const [u3] = await q(`insert into auth.users (phone) values ('380931112233') returning id`);
+const [u4] = await q(`insert into auth.users (phone) values ('380631112233') returning id`);
+assert.equal(await one(`select bolt_code_for($1, 300)`, [u3.id]), null, 'без кодів Bolt — нічого');
+await q(`insert into bolt_codes (code, amount) values ('B100', 100), ('B300A', 300), ('B300B', 300), ('BANY', null)`);
+const b1 = await one(`select bolt_code_for($1, 300)`, [u3.id]);
+assert.equal(b1.code, 'B300A', 'код потрібної суми, а не універсальний');
+assert.equal((await one(`select bolt_code_for($1, 300)`, [u3.id])).code, 'B300A', 'повторно — той самий');
+assert.equal((await one(`select bolt_code_for($1, 500)`, [u3.id])).code, 'B300A', 'ліміт 1 на людину: показуємо виданий');
+assert.equal((await one(`select bolt_code_for($1, 500)`, [u4.id])).code, 'BANY', 'нема коду на 500 — універсальний');
+const stock = await one(`select bolt_stock()`);
+assert.equal(stock.find((x) => x.amount === 300).free, 1);
+
+// 16. згода на розсилку: поки вимкнено в settings — нічого не зберігається
+assert.equal(await one(`select save_news_consent($1, '380931112233')`, [u3.id]), false, 'вимкнено — не пишемо');
+assert.equal(await one(`select count(*)::int from news_consent`), 0);
+await q(`update settings set news_optin_enabled = true`);
+assert.equal(await one(`select save_news_consent($1, '380931112233')`, [u3.id]), true);
+assert.equal(await one(`select save_news_consent($1, '380931112233')`, [u3.id]), true, 'повторно без помилки');
+assert.equal(await one(`select count(*)::int from news_consent`), 1);
+await q(`update settings set news_optin_enabled = false`);
+
 // 14. браузер (anon) може лише додати подію, але нічого не прочитати і не викликати
 await db.exec(`set role anon`);
 await db.exec(`insert into events (name, device) values ('play', 'x')`);
-for (const sql of [`select * from events`, `select * from codes`, `select * from runs`, `select start_run('a','b','c')`, `select my_code(gen_random_uuid())`]) {
+for (const sql of [`select * from events`, `select * from codes`, `select * from runs`, `select start_run('a','b','c')`, `select my_code(gen_random_uuid())`, `select * from bolt_codes`, `select bolt_code_for(gen_random_uuid(), 100)`, `select * from news_consent`, `select save_news_consent(gen_random_uuid(), '1')`]) {
   await assert.rejects(db.query(sql), /permission denied/, sql);
 }
 await assert.rejects(db.query(`insert into events (name) values ('hack')`), /violates check/);
 await db.exec(`reset role`);
 
-console.log('DB OK — 14 перевірок пройдено');
+console.log('DB OK — 16 перевірок пройдено');
