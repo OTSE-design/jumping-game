@@ -53,7 +53,7 @@ Supabase → **Table Editor → settings** (у таблиці один рядо�
 1. Зареєструйтесь на https://turbosms.ua і поповніть баланс.
 2. **Зареєструйте ім'я відправника** (альфа-ім'я). Зареєстровано `Boltik` 17.12, реєстрація в операторів 10–14 робочих днів; до того SMS ідуть від загального відправника, коди доходять.
 3. Скопіюйте токен з кабінету TurboSMS: *Налаштування → API*.
-4. Внесіть їх самі, не пересилаючи в чат: Supabase → Edge Functions → Secrets → Add new secret: `TURBOSMS_TOKEN` (токен) і `TURBOSMS_SENDER` (`Boltik`) → Save. Перезапуск не потрібен.
+4. Внесіть їх самі, не пересилаючи в чат: Supabase → Edge Functions → Secrets → Add new secret: `TURBOSMS_TOKEN` (токен) і `TURBOSMS_SENDER` (`Boltik`) → Save. Перезапуск не потрібен. Поки `Boltik` на модерації, TurboSMS відповідає `NOT_ALLOWED_MESSAGE_SENDER`; тоді додайте секрет `TURBOSMS_FALLBACK_SENDER` з доступним у кабінеті загальним відправником — функція спробує його.
 5. **Перед запуском** приберіть тестовий номер: Supabase → Authentication → Sign In / Providers → Phone → Test phone numbers.
 
 ## Промокоди Bolt Food

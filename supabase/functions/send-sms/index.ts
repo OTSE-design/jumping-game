@@ -5,6 +5,8 @@
 //   SEND_SMS_HOOK_SECRET  — підпис хука (v1,whsec_...), той самий, що в налаштуваннях хука
 //   TURBOSMS_TOKEN        — токен з кабінету TurboSMS
 //   TURBOSMS_SENDER       — затверджене ім'я відправника (альфа-ім'я) у TurboSMS
+//   TURBOSMS_FALLBACK_SENDER — (необов'язково) запасне ім'я, поки основне на модерації:
+//                           TurboSMS відповідає NOT_ALLOWED_MESSAGE_SENDER, і ми пробуємо запасне
 // Поки TURBOSMS_TOKEN не задано, функція відмовляє з поясненням (працюють лише тестові номери).
 import { Webhook } from 'npm:standardwebhooks@1.0.0';
 
@@ -37,17 +39,23 @@ Deno.serve(async (req) => {
 
   const phone = String(user?.phone ?? '').replace(/\D/g, '');
   const text = `${sms?.otp} — код для гри «Стрибай!». Нікому його не повідомляй.`;
-  const res = await fetch('https://api.turbosms.ua/message/send.json', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ recipients: [phone], sms: { sender, text } }),
-  });
-  const out = await res.json().catch(() => ({}));
-  // TurboSMS: response_code 0/800-802 — прийнято
-  const code = Number(out?.response_code);
-  if (!res.ok || !(code === 0 || (code >= 800 && code <= 802))) {
-    console.error('turbosms', res.status, JSON.stringify(out).slice(0, 300));
-    return hookError(`SMS send failed: ${out?.response_status ?? res.status}`);
+  const send = async (from: string) => {
+    const res = await fetch('https://api.turbosms.ua/message/send.json', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipients: [phone], sms: { sender: from, text } }),
+    });
+    const out = await res.json().catch(() => ({}));
+    // TurboSMS: response_code 0/800-802 — прийнято
+    const code = Number(out?.response_code);
+    return { ok: res.ok && (code === 0 || (code >= 800 && code <= 802)), status: res.status, out };
+  };
+  let r = await send(sender);
+  const fallback = Deno.env.get('TURBOSMS_FALLBACK_SENDER');
+  if (!r.ok && fallback && r.out?.response_status === 'NOT_ALLOWED_MESSAGE_SENDER') r = await send(fallback);
+  if (!r.ok) {
+    console.error('turbosms', r.status, JSON.stringify(r.out).slice(0, 300));
+    return hookError(`SMS send failed: ${r.out?.response_status ?? r.status}`);
   }
   return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 });
