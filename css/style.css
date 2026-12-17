@@ -81,7 +81,10 @@ html, body {
   gap: 6px;
   align-items: center;
 }
-#hud-coins { display: inline-flex; align-items: center; gap: 5px; }
+#hud-coins { display: inline-flex; align-items: center; gap: 5px; transform-origin: 50% 50%; }
+#hud-coins.bump { animation: coin-bump 0.28s cubic-bezier(.34,1.56,.64,1); }
+@keyframes coin-bump { 0% { transform: scale(1); } 35% { transform: scale(1.28); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { #hud-coins.bump { animation: none; } }
 #hud-coins::before {
   content: '';
   width: 14px;

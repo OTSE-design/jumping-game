@@ -48,12 +48,18 @@ function tone(freq, dur, { type = 'square', vol = 0.06, to = null, delay = 0 } =
 }
 
 export const sfx = {
-  jump: () => tone(480, 0.09, { to: 760, vol: 0.035 }),
+  // стрибок звучить кожні пів секунди — тихо і щоразу трохи інакше, щоб не набрид
+  jump: () => {
+    const k = 0.94 + Math.random() * 0.12;
+    tone(470 * k, 0.08, { to: 740 * k, vol: 0.026 });
+  },
   spring: () => tone(320, 0.3, { type: 'triangle', to: 1300, vol: 0.08 }),
   break: () => tone(180, 0.18, { type: 'sawtooth', to: 60, vol: 0.05 }),
-  coin: () => {
-    tone(988, 0.07, { type: 'triangle', vol: 0.06 });
-    tone(1319, 0.12, { type: 'triangle', vol: 0.06, delay: 0.06 });
+  // combo — скільки зірок поспіль: кожна наступна на півтону вище (до +7)
+  coin: (combo = 0) => {
+    const k = 2 ** (combo / 12);
+    tone(988 * k, 0.07, { type: 'triangle', vol: 0.06 });
+    tone(1319 * k, 0.12, { type: 'triangle', vol: 0.06, delay: 0.06 });
   },
   fail: () => tone(420, 0.45, { type: 'triangle', to: 110, vol: 0.07 }),
   complete: () => {

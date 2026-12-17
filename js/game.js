@@ -1,6 +1,6 @@
 import { CONFIG as C, LEVELS, SPRITES, COLORS } from './config.js';
 import { createSim, begin, step, progress, createRecorder, record, finishRecord, VIEW_H_MIN, VIEW_H_MAX } from './sim.js';
-import { levelPoints, runPoints } from './score.js';
+import { levelPoints, runPoints, SCORE } from './score.js';
 import { drawPlatform, drawCoin, drawBackground } from './art.js';
 import { t, applyI18n } from './i18n.js';
 import { sfx, unlockAudio, isMuted, toggleMuted } from './audio.js';
@@ -8,6 +8,7 @@ import { track, sourceParams } from './analytics.js';
 import { api } from './api.js';
 import { renderWin, renderMyCode } from './prize.js';
 import { store } from './storage.js';
+import * as fx from './fx.js';
 
 // ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
@@ -74,6 +75,8 @@ let viewH = 640;
 let scale = 1;
 let shake = 0; // "травма" 0..1 (game-feel): зсув = травма²
 let time = 0;
+let combo = 0; // зірки підряд: кожна наступна звучить на півтону вище
+let comboUntil = 0;
 
 function simViewH() {
   return Math.round(Math.max(VIEW_H_MIN, Math.min(VIEW_H_MAX, viewH)));
@@ -84,6 +87,8 @@ function resetLevel(i) {
   sim = createSim(i, simViewH());
   rec = createRecorder(i, sim.viewH);
   shake = 0;
+  combo = 0;
+  fx.clear();
   hudLevel.textContent = `${t('level')} ${i + 1}/${LEVELS.length}`;
   updateHud();
 }
@@ -118,6 +123,9 @@ function failLevel() {
 function completeLevel() {
   state = 'complete';
   sfx.complete();
+  const fin = sim.level.platforms.find((pl) => pl.type === 'finish');
+  if (fin) fx.confetti(fin.x + fin.w / 2, fin.y - 38);
+  if (!reduceMotion) shake = Math.min(1, shake + 0.25);
   navigator.vibrate?.(30);
   completed.add(levelIndex + 1);
   store.set('completed', [...completed]);
@@ -244,15 +252,47 @@ function tick() {
   const axis = moveAxis();
   record(rec, sim, axis);
   step(sim, axis);
+  const p = sim.player;
+  const feetX = p.x + p.w / 2;
+  const feetY = p.y + p.h;
   for (const ev of sim.events) {
-    if (ev === 'jump') sfx.jump();
-    else if (ev === 'spring') { sfx.spring(); navigator.vibrate?.(15); }
-    else if (ev === 'break') sfx.break();
-    else if (ev === 'coin') sfx.coin();
+    if (ev === 'jump') {
+      sfx.jump();
+      fx.puff(feetX, feetY);
+    } else if (ev === 'spring') {
+      sfx.spring();
+      navigator.vibrate?.(15);
+      fx.burst(feetX, feetY, { n: 10, colors: [2], speed: [140, 300], up: 60 });
+      if (!reduceMotion) shake = Math.min(1, shake + 0.3);
+    } else if (ev === 'break') {
+      sfx.break();
+      fx.puff(feetX, feetY, COLORS.furPink, 6);
+    } else if (ev === 'coin') onCoin();
     else if (ev === 'fail' && state === 'playing') failLevel();
     else if (ev === 'complete' && state === 'playing') completeLevel();
   }
   sim.events.length = 0;
+}
+
+function onCoin() {
+  // яку саме зірку взяли: sim подій з координатами не шле, тож шукаємо щойно взяту (лише для ефекту)
+  const c = sim.level.coins.find((k) => k.taken && !k.fx);
+  if (!c) return;
+  c.fx = true;
+  combo = time < comboUntil ? Math.min(combo + 1, 7) : 0;
+  comboUntil = time + 1.4;
+  sfx.coin(combo);
+  fx.burst(c.x, c.y, { n: 7, colors: [0, 0, 1], speed: [90, 200] });
+  if (state === 'playing') {
+    fx.popText(c.x, c.y - 34, `+${SCORE.coin}`);
+    bumpCoins();
+  }
+}
+
+function bumpCoins() {
+  hudCoins.classList.remove('bump');
+  void hudCoins.offsetWidth; // перезапуск CSS-анімації
+  hudCoins.classList.add('bump');
 }
 
 // ---------- Малювання (див. js/art.js) ----------
@@ -313,6 +353,7 @@ function render() {
   }
 
   drawPlayerAt(player.x);
+  fx.draw(ctx);
   // біля країв малюємо "копію", щоб загортання виглядало плавно
   // спрайт ширший за хітбокс — враховуємо його реальну ширину
   const half = images.player ? ((images.player.width / images.player.height) * C.PLAYER_DRAW_H) / 2 : player.w / 2;
@@ -352,6 +393,7 @@ function frame(now) {
     if (shake > 0) shake = Math.max(0, shake - 1.2 * dt);
     updateHud();
   }
+  fx.update(dt);
   if (sim) render();
   requestAnimationFrame(frame);
 }

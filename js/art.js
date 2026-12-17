@@ -150,6 +150,15 @@ export function starSprite({ key, size, points = 5, inner = 0.45, color, outline
   });
 }
 
+// Клаптик хутра для частинок (js/fx.js)
+export function furBall(color) {
+  return sprite(`furball:${color}`, 8, 8, 5, (g) => {
+    const pts = [];
+    for (let a = 0; a < Math.PI * 2; a += 0.5) pts.push([4 + Math.cos(a) * 4, 4 + Math.sin(a) * 4]);
+    fur(g, pts, color, rng(color.length * 13), [2, 4]);
+  });
+}
+
 // ---------- Ігрові елементи ----------
 
 const VARIANTS = 4;
@@ -199,10 +208,27 @@ export function drawPlatform(ctx, pl, idx) {
     }
   });
 
-  ctx.save();
-  if (pl.broken) ctx.globalAlpha = 0.5;
-  blit(ctx, s, pl.x, pl.y);
-  ctx.restore();
+  if (pl.broken) {
+    // розколюється по тріщині: дві половини розходяться й крутяться, падаючи (лише малювання)
+    const k = Math.min(1, (pl.fall || 0) / 900);
+    const W = s.w + s.pad * 2;
+    const H = s.h + s.pad * 2;
+    const cut = s.pad + pl.w * 0.47; // x тріщини в спрайті (логічні пікселі)
+    ctx.save();
+    ctx.globalAlpha = 1 - k * 0.7;
+    for (const side of [-1, 1]) {
+      const sx0 = side < 0 ? 0 : cut;
+      const sw = side < 0 ? cut : W - cut;
+      ctx.save();
+      ctx.translate(pl.x - s.pad + cut + side * k * 16, pl.y - s.pad + H / 2);
+      ctx.rotate(side * k * 0.6);
+      ctx.drawImage(s.canvas, sx0 * RES, 0, sw * RES, H * RES, side < 0 ? -cut : 0, -H / 2, sw, H);
+      ctx.restore();
+    }
+    ctx.restore();
+  } else {
+    blit(ctx, s, pl.x, pl.y);
+  }
 
   if (pl.type === 'moving') {
     // лінії руху з обох боків
