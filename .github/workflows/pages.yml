@@ -25,12 +25,11 @@ jobs:
       # Публікуємо лише саму гру, без тестів, скілів і службових файлів
       - name: Build site
         run: |
-          mkdir _site
-          cp -r index.html css js assets staff _site/
-          touch _site/.nojekyll
+          bash tools/build.sh
+          touch dist/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: dist
       - id: deployment
         uses: actions/deploy-pages@v4

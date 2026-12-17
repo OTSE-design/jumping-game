@@ -45,7 +45,7 @@ function busy(btn, on) {
 }
 
 const fmtDate = (iso) =>
-  new Date(iso).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'uk-UA', { day: 'numeric', month: 'long' });
+  new Date(iso).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'uk-UA', { day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' });
 
 // ---------- Картка коду ----------
 async function codeCard(c) {

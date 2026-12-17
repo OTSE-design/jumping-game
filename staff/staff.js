@@ -82,7 +82,7 @@ function el(tag, attrs = {}, ...children) {
   return e;
 }
 const uah = (n) => `${Number(n).toLocaleString('uk-UA')}\u00a0₴`;
-const dt = (iso) => (iso ? new Date(iso).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const dt = (iso) => (iso ? new Date(iso).toLocaleString('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' }) : '—');
 const STATUS = {
   active: ['Активний', 'ok'],
   used: ['Вже використано', 'bad'],
@@ -227,7 +227,7 @@ async function loadStats() {
     const table = el('table', { class: 'days' },
       el('thead', {}, el('tr', {}, ...['День', 'Зайшли', 'Грали', 'Пройшли', 'Коди', 'Викор.', '₴ викор.'].map((h) => el('th', {}, h)))),
       el('tbody', {}, ...rows.filter((r) => r.visitors || r.runs || r.codes || r.used).map((r) =>
-        el('tr', {}, ...[new Date(r.day).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' }), r.visitors, r.players, r.finished, r.codes, r.used, Number(r.used_sum).toLocaleString('uk-UA')].map((v) => el('td', {}, String(v)))),
+        el('tr', {}, ...[new Date(r.day).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short', timeZone: 'UTC' }), r.visitors, r.players, r.finished, r.codes, r.used, Number(r.used_sum).toLocaleString('uk-UA')].map((v) => el('td', {}, String(v)))),
       )),
     );
     box.replaceChildren(funnel, el('div', { class: 'card scroll-x' }, el('h2', {}, 'По днях'), table));
