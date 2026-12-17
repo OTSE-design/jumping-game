@@ -4,7 +4,7 @@
 ліворуч або праворуч. 3 легкі рівні → фінальний екран з кодом для отримання призу.
 
 - **Чистий HTML5 Canvas**, без рушія: ~30 КБ, миттєво вантажиться у вбудованому браузері Instagram.
-- Українська + англійська (автовизначення, перемикач у меню).
+- Лише українська (англійські рядки лишилися в коді, але перемикач прибрано).
 - Безліч спроб, прогрес рівнів зберігається на пристрої.
 - Звуки (синтезовані, з кнопкою вимкнення), аналітика (GA / Meta Pixel — хуки готові).
 
@@ -46,7 +46,7 @@ npm test             # усе разом
 - **Персонал:** сторінка `staff/`.
 - Інструкції: [docs/OWNER.md](docs/OWNER.md) для власника, [docs/STAFF.md](docs/STAFF.md) для персоналу.
 
-## Публікація (Cloudflare Pages)
+## Публікація (Cloudflare Workers)
 
 Сайт: https://stryby.otsedesign.workers.dev — воркер `stryby` підключений до репозиторію (Cloudflare → Compute → Workers & Pages).
 Build command: `bash tools/build.sh`, Deploy command: `npx wrangler deploy` (налаштування в `wrangler.jsonc`).

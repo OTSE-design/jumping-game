@@ -15,8 +15,8 @@
 
 | Що | Адреса |
 |---|---|
-| Гра | `https://<ваш-сайт>/` |
-| Персонал | `https://<ваш-сайт>/staff/` |
+| Гра | `https://stryby.otsedesign.workers.dev/` |
+| Персонал | `https://stryby.otsedesign.workers.dev/staff/` |
 | База, налаштування | https://supabase.com/dashboard/project/jtmbxqzilpverdxtiibz |
 
 ## Додати працівника
@@ -58,7 +58,7 @@ Supabase → **Table Editor → settings** (у таблиці один рядо�
 
 ## Вартість
 
-- Supabase (безкоштовний план) і Cloudflare Pages: 0 ₴.
+- Supabase (безкоштовний план) і Cloudflare Workers: 0 ₴.
 - SMS: приблизно 1–2 ₴ за кожне підтвердження номера.
 - Безкоштовний Supabase **засинає після 7 днів без відвідувань.** Якщо акція стоїть на паузі довше тижня, перед стартом відкрийте панель Supabase і натисніть *Restore project*.
 
