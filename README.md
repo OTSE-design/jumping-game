@@ -48,7 +48,7 @@ npm test             # усе разом
 
 ## Публікація (Cloudflare Pages)
 
-Cloudflare → Compute → Workers & Pages → Create → Import a repository → цей репозиторій.
+Сайт: https://stryby.otsedesign.workers.dev — воркер `stryby` підключений до репозиторію (Cloudflare → Compute → Workers & Pages).
 Build command: `bash tools/build.sh`, Deploy command: `npx wrangler deploy` (налаштування в `wrangler.jsonc`).
 Після кожного push сайт оновлюється сам.
 

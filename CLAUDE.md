@@ -20,7 +20,7 @@
 
 ## Публікація
 
-З хмарної сесії сайт не опублікувати: проксі підміняє токен завантаження Cloudflare (wrangler і пряме API падають з `Authorization failed`), а налаштування GitHub Pages закриті. Публікує власник, кроки в `docs/LAUNCH.md`.
+Сайт: https://stryby.otsedesign.workers.dev (Cloudflare Workers `stryby`, підключений до репозиторію). Cloudflare сам збирає `main` після кожного push (`bash tools/build.sh` + `npx wrangler deploy`). Вручну з хмарної сесії не задеплоїти: токен не бачить воркер, а проксі ламає завантаження файлів. Публікація = злиття в `main`.
 
 ## Перевірка
 

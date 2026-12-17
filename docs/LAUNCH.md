@@ -11,23 +11,13 @@
 | 2 | Тестовий акаунт персоналу `qa-staff@stryby.test` (роль admin, заклад «Тест») | ✅ зроблено. **Видалити перед стартом** (див. нижче) |
 | 3 | Наскрізна перевірка живого сервера: телефон з Instagram → 3 рівні → SMS (тестовий номер) → код + QR → персонал: вхід, перевірка, погашення, статистика | ✅ пройдено (`tests/live-e2e.mjs`) |
 | 4 | Час на картках коду завжди київський, незалежно від часового поясу телефона | ✅ виправлено |
-| 5 | Опублікувати сайт | ⛔ **потрібен один клік власника**, див. нижче |
+| 5 | Сайт опубліковано: **https://stryby.otsedesign.workers.dev** (Cloudflare Workers, збирається сам після кожного push у `main`) | ✅ наскрізна перевірка на живій адресі пройдена 17.12 |
 | 6 | Покращити саму гру | за бажанням, від клієнта не залежить |
 
-### Публікація сайту — дія власника (2 хвилини, один раз)
-
-З хмарної сесії Claude публікувати не можна: доступ до Cloudflare має права лише на читання сервісів Workers, а налаштування GitHub Pages закриті. Оберіть один варіант:
-
-- **Cloudflare (основний).** Відкрийте Cloudflare → Compute → Workers & Pages → Create → Import a repository → `OTSE-design/jumping-game`.
-  Вкажіть Build command `bash tools/build.sh`, Deploy command `npx wrangler deploy`, гілку `main`.
-  Адреса буде `https://stryby.<ваш-піддомен>.workers.dev`. Після кожного push сайт оновлюватиметься сам.
-- **GitHub Pages (запасний).** Відкрийте GitHub → репозиторій → Settings → Pages → Source: **GitHub Actions**, потім Actions → Deploy to GitHub Pages → Run workflow.
-  Адреса буде `https://otse-design.github.io/jumping-game/`. Спершу треба злити гілку `claude/charming-allen-xa1onz` у `main`: там виправлений workflow, який публікує і сторінку політики конфіденційності.
-
-Після публікації перевірте опублікований сайт:
+Перевірка опублікованого сайту:
 
 ```bash
-QA_EMAIL=qa-staff@stryby.test QA_PASS=<пароль> node tests/live-e2e.mjs https://<адреса-сайту>
+QA_EMAIL=qa-staff@stryby.test QA_PASS=<пароль> node tests/live-e2e.mjs https://stryby.otsedesign.workers.dev
 ```
 
 ## Чекаємо від клієнта

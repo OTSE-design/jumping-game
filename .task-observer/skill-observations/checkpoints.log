@@ -13,3 +13,4 @@
 2026-12-17 11:04 [jumping-game] checkpoint: none logged — task: state check (all pushed/merged, npm test green), asked owner what to continue; no corrections or incidents
 2026-12-17 11:07 [jumping-game] checkpoint: none logged — task: launch split doc + client message (docs/LAUNCH.md); no corrections or incidents
 2026-12-17 11:22 [jumping-game] checkpoint: none logged — task: our launch part (limits, QA staff, live e2e, Kyiv TZ fix); incident: Cloudflare/GH Pages deploy blocked by proxy JWT override + closed Pages API — environment limit, not a skill methodology gap, recorded in CLAUDE.md instead; self-correction: proposed 1 code/phone/day contradicted 'better code replaces' rule, fixed to 3 — one-off product judgement
+2026-12-17 11:29 [jumping-game] checkpoint: none logged — live site verified (e2e passed); my earlier 'not published' claim came from a token that could not see the worker — recorded in CLAUDE.md, environment-specific not methodology
