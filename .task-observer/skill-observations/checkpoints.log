@@ -25,3 +25,4 @@
 2026-12-17 14:44 [jumping-game] session-start scan: files=6 parsed=6 principles=0
 2026-12-17 14:46 task: shared campaign overview (docs/CAMPAIGN.md in game + bot repos) — none logged; no corrections or incidents in this task
 2026-12-17T15:00:45Z handoff-audit: none logged this task — no user corrections in task; subagent findings are project facts (CAMPAIGN.md), not skill methodology
+2026-12-17 bolt-codes+og+news-optin rollout: none logged — user rewrote my TurboSMS summary in their own voice before forwarding (style for client chat, one-off, not a skill rule); no incidents
