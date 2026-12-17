@@ -20,3 +20,4 @@
 2026-12-17 11:46 [jumping-game] checkpoint: none logged — task: merged game-feel to main, live smoke ok; no corrections or incidents
 2026-12-17 11:51 loaded level-design — 0 open observations
 2026-12-17 11:51 loaded impeccable — 2 open observations
+2026-12-17 12:19 task: QA-review fixes (levels tidy, ready screen, points copy, sound toggle) — observations this session: 0006 screenshot-review-scoped-to-change; bot found finish soft-lock (fixed, covered by bots.mjs exit code, not a skill observation)
