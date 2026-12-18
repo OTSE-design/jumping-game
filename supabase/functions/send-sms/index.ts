@@ -52,7 +52,11 @@ Deno.serve(async (req) => {
   };
   let r = await send(sender);
   const fallback = Deno.env.get('TURBOSMS_FALLBACK_SENDER');
-  if (!r.ok && fallback && r.out?.response_status === 'NOT_ALLOWED_MESSAGE_SENDER') r = await send(fallback);
+  if (!r.ok && fallback && r.out?.response_status === 'NOT_ALLOWED_MESSAGE_SENDER') {
+    // мітка для перевірки: поки вона є в логах, основне ім'я ще не дозволене
+    console.warn('turbosms sender_fallback', sender, '->', fallback);
+    r = await send(fallback);
+  }
   if (!r.ok) {
     console.error('turbosms', r.status, JSON.stringify(r.out).slice(0, 300));
     return hookError(`SMS send failed: ${r.out?.response_status ?? r.status}`);
