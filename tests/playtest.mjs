@@ -59,6 +59,8 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 const mock = { runs: new Map(), finish: null, claims: 0, events: [], news: [] };
 // NEWS_OPTIN=1 — перевірити галочку розсилки так, ніби її вже увімкнули в config.js
 const NEWS = process.env.NEWS_OPTIN === '1';
+// CAMPAIGN_OVER=1 — акція скінчилась: сервер не відкриває забіг, гра має сказати саме це
+const OVER = process.env.CAMPAIGN_OVER === '1';
 if (NEWS) {
   await page.route('**/js/config.js', async (route) => {
     const res = await route.fetch();
@@ -83,6 +85,7 @@ await page.route(BACKEND.url + '/**', async (route) => {
   }
   if (url.pathname === '/functions/v1/game') {
     if (body.action === 'start') {
+      if (OVER) return reply(400, { error: 'campaign_over' });
       const id = crypto.randomUUID();
       mock.runs.set(id, { token: 'tok-' + id });
       return reply(200, { run_id: id, token: 'tok-' + id });
@@ -192,6 +195,15 @@ const finalState = await page.evaluate(() => window.__game.state);
 if (finalState !== 'win') fail(`expected win screen after last level, got "${finalState}"`);
 
 // Сервер перепрограв запис браузера і отримав ті самі зірки
+if (OVER) {
+  await page.waitForFunction(() => /завершилась|over/i.test(document.querySelector('#prize')?.textContent || ''), null, { timeout: 10000 })
+    .then(() => console.log('Campaign over message OK'))
+    .catch(async () => fail(`campaign over: win screen says "${await page.textContent('#prize')}"`));
+  await browser.close();
+  server.close();
+  console.log(failed ? '\nPLAYTEST FAILED' : '\nPLAYTEST PASSED');
+  process.exit(failed ? 1 : 0);
+}
 await page.waitForSelector('#prize input[type=tel]', { timeout: 10000 }).catch(() => {});
 if (!mock.finish || mock.finish.error) fail(`server replay rejected the browser recording: ${mock.finish?.error}`);
 else {

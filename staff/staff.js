@@ -126,16 +126,14 @@ function codeCard(info, { onRedeemed } = {}) {
     card.append(el('p', { class: 'note' }, `У гостя є діючий код ${info.active_code.code} на ${info.active_code.amount} ₴.`));
   }
   if (info.status === 'active' && onRedeemed) {
-    const note = el('input', { placeholder: '№ замовлення Bolt (необов’язково)', maxlength: '60' });
     const msg = el('p', { class: 'msg', role: 'status' });
     const venue = el('button', { class: 'btn btn-main', type: 'button' }, `Погасити в закладі`);
-    const bolt = el('button', { class: 'btn', type: 'button' }, `Погасити для Bolt`);
     const go = async (channel, btn) => {
       if (!confirm(`Погасити код ${info.code} на ${info.amount} ₴? Скасувати це неможливо.`)) return;
-      venue.disabled = bolt.disabled = true;
+      venue.disabled = true;
       btn.classList.add('is-busy');
       try {
-        const r = await call('redeem', { code: info.code, channel, note: note.value });
+        const r = await call('redeem', { code: info.code, channel });
         if (r.ok) onRedeemed(r.info, true);
         else {
           msg.textContent = 'Код уже неактивний.';
@@ -144,13 +142,12 @@ function codeCard(info, { onRedeemed } = {}) {
       } catch (e) {
         msg.textContent = e.data?.info ? 'Код уже неактивний.' : errText(e);
         if (e.data?.info) onRedeemed(e.data.info, false);
-        venue.disabled = bolt.disabled = false;
+        venue.disabled = false;
         btn.classList.remove('is-busy');
       }
     };
     venue.onclick = () => go('venue', venue);
-    bolt.onclick = () => go('bolt', bolt);
-    card.append(el('div', { class: 'stack actions' }, note, venue, bolt, msg));
+    card.append(el('div', { class: 'stack actions' }, venue, msg));
   }
   return card;
 }

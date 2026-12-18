@@ -214,7 +214,7 @@ export async function renderWin(container, run) {
   }
 
   if (!run || !run.id) {
-    container.replaceChildren(el('p', { class: 'prize-msg' }, t('errNoRunId')));
+    container.replaceChildren(el('p', { class: 'prize-msg' }, t(run?.over ? 'errCampaignOver' : 'errNoRunId')));
     return;
   }
 
