@@ -121,7 +121,7 @@
 - Деплой бота (Mac): завантажити ZIP `main` з GitHub, стару папку `~/Downloads/listivka-bot-main` видалити, потім
   `npm install && npm install-scripts approve esbuild workerd && npm rebuild esbuild workerd && npx wrangler deploy`.
 - Бот задеплоєно 18.12 зі свіжого `main`, `/setinline` увімкнено, перевірено власником (листівка + «Надіслати»). Лишився банер (`/setdescriptionpic`).
-- Гра: перед 21.12 розбудити Supabase (безкоштовний засинає після 7 днів без активності), у день запуску прибрати тестовий номер (`sms_test_otp` діє до 7.01.2027) і виставити `site_url`.
+- Гра: 21.12 Supabase активний, тестовий номер прибрано (вхід лише через справжнє SMS). `site_url` лишився localhost — для входу за телефоном не впливає.
 - Перевірити живі листівки після скидання ліміту ШІ (≈19–20:00 за Києвом): усі 4 свята, логотип, «Надіслати».
 - Секрети бота `BOT_TOKEN`, `WEBHOOK_SECRET` — Worker secrets на акаунті власника. `STATS_KEY` не задано: `/stats?key=` відкривається з `WEBHOOK_SECRET`.
 - Переїзд бота на акаунт клієнта (~30 хв): новий D1 і його id у `wrangler.toml`, `schema.sql`, секрети, deploy, `/setup` (кроки в README).
