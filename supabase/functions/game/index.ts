@@ -89,7 +89,7 @@ async function claim(body: Record<string, unknown>, req: Request) {
   });
   if (r && !r.error && r.code) {
     if (body.news === true) await newsConsent(user.id, user.phone);
-    return json({ ...r, bolt: await boltCode(user.id, r.amount) });
+    return json(r);
   }
   return rpcResult(r);
 }
@@ -104,21 +104,10 @@ async function newsConsent(userId: string, phone: string) {
   }
 }
 
-// Промокод Bolt Food до нашого коду. Помилка тут не заважає видати наш код.
-async function boltCode(userId: string, amount: unknown) {
-  try {
-    return (await rpc('bolt_code_for', { p_user: userId, p_amount: Number(amount) })) ?? null;
-  } catch (e) {
-    console.error('bolt_code_for', e);
-    return null;
-  }
-}
-
 async function me(req: Request) {
   const user = await currentUser(req);
   if (!user) return fail('no_session', 401);
   const r = await rpc('my_code', { p_user: user.id });
-  if (r && r.code) return json({ ...r, bolt: await boltCode(user.id, r.amount) });
   return json(r);
 }
 

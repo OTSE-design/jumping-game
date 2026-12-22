@@ -71,27 +71,6 @@ async function codeCard(c) {
   return card;
 }
 
-// Промокод Bolt Food: окремий код для застосунку (видає сервер, якщо Bolt дав коди).
-function boltCard(b) {
-  const copy = el('button', { type: 'button', class: 'btn btn-small' }, t('copy'));
-  copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(b.code);
-      copy.textContent = t('copied');
-      track('bolt_code_copied', {});
-    } catch {
-      copy.remove();
-    }
-  };
-  return el('div', { class: 'prize-card prize-card-bolt' },
-    b.amount ? el('div', { class: 'prize-amount' }, `−${b.amount} ₴`) : null,
-    el('div', { class: 'prize-label' }, t('boltLabel')),
-    el('div', { class: 'prize-code' }, b.code),
-    el('p', { class: 'prize-small' }, t('boltHow')),
-    copy,
-  );
-}
-
 // Загальні пропозиції Bolt Food (PRIZE.bolt): посилання на святкове меню і код для нових користувачів.
 function boltOfferCard(o) {
   const parts = [el('div', { class: 'prize-label' }, t('boltTitle')), el('p', {}, t('boltMenu'))];
@@ -120,12 +99,10 @@ async function showCode(container, c, note) {
   container.replaceChildren();
   if (note) container.append(el('p', { class: 'prize-note' }, note));
   container.append(await codeCard(c));
-  const bolt = c.bolt && c.bolt.code ? c.bolt : null;
-  container.append(el('p', { class: 'prize-how' }, t(bolt ? 'howToUseVenue' : 'howToUse')));
+  container.append(el('p', { class: 'prize-how' }, t('howToUse')));
   // правила стосуються нашого коду, тому стоять одразу під ним, до картки Bolt
   container.append(el('p', { class: 'prize-small' }, t('codeRules')));
-  if (bolt) container.append(boltCard(bolt));
-  else if (PRIZE.bolt && (PRIZE.bolt.code || PRIZE.bolt.url)) container.append(boltOfferCard(PRIZE.bolt));
+  if (PRIZE.bolt && (PRIZE.bolt.code || PRIZE.bolt.url)) container.append(boltOfferCard(PRIZE.bolt));
 }
 
 // ---------- Вхід за телефоном ----------
