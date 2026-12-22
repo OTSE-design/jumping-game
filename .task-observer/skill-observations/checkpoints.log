@@ -27,3 +27,4 @@
 2026-12-17T15:00:45Z handoff-audit: none logged this task — no user corrections in task; subagent findings are project facts (CAMPAIGN.md), not skill methodology
 2026-12-17 bolt-codes+og+news-optin rollout: none logged — user rewrote my TurboSMS summary in their own voice before forwarding (style for client chat, one-off, not a skill rule); no incidents
 2026-12-21 launch-morning check: logged 0008 splice-marker-duplicated-doc
+2026-12-22 single-code BOLT1K rollout: logged decision-scope-read-narrowly
