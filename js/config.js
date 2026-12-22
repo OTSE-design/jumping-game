@@ -89,4 +89,10 @@ export const PRIZE = {
   // Галочка «Хочу отримувати новини China Hi» під номером телефону. Вимкнено, доки клієнт
   // не погодить розсилку: перед увімкненням змінити privacy/ і settings.news_optin_enabled.
   newsOptIn: false,
+  // Пропозиції Bolt Food (від Bolt, 21.12): святкове меню Привітів −15% у застосунку,
+  // а новим користувачам — загальний код −40% (до 300 ₴). Порожній code і url — картку не показуємо.
+  bolt: {
+    code: 'BOLT1K',
+    url: 'https://boltfood.sng.link/Euonx/7cl3/md4b?_dl=boltfood://search%3Ffilter-traits%3Dtraits-165021,165020,189481,180612,165003,164994%26open-first%3Dtrue&pcn=ua_katsurin_christmas&_smtype=3',
+  },
 };

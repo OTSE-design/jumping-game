@@ -22,7 +22,7 @@ try {
 const { chromium, devices } = playwright;
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const { BACKEND } = await import('../js/config.js');
+const { BACKEND, PRIZE } = await import('../js/config.js');
 const { replay } = await import('../js/sim.js');
 const { runPoints, amountFor } = await import('../js/score.js');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
@@ -61,6 +61,8 @@ const mock = { runs: new Map(), finish: null, claims: 0, events: [], news: [] };
 const NEWS = process.env.NEWS_OPTIN === '1';
 // CAMPAIGN_OVER=1 — акція скінчилась: сервер не відкриває забіг, гра має сказати саме це
 const OVER = process.env.CAMPAIGN_OVER === '1';
+// BOLT_UNIQUE=1 — сервер видає унікальний код Bolt; інакше гра показує загальну пропозицію з config
+const UNIQUE = process.env.BOLT_UNIQUE === '1';
 if (NEWS) {
   await page.route('**/js/config.js', async (route) => {
     const res = await route.fetch();
@@ -112,7 +114,7 @@ await page.route(BACKEND.url + '/**', async (route) => {
       if (req.headers().authorization !== 'Bearer user-jwt') return reply(401, { error: 'no_session' });
       mock.claims++;
       mock.news.push(body.news);
-      return reply(200, { code: 'JG-TEST-2026', amount: mock.finish.amount, expires_at: '2027-01-20T21:59:59Z', kept_better: false, bolt: { code: 'BOLTTEST300', amount: mock.finish.amount } });
+      return reply(200, { code: 'JG-TEST-2026', amount: mock.finish.amount, expires_at: '2027-01-20T21:59:59Z', kept_better: false, bolt: UNIQUE ? { code: 'BOLTTEST300', amount: mock.finish.amount } : null });
     }
   }
   return reply(404, { error: 'unmocked ' + url.pathname });
@@ -240,8 +242,13 @@ if (code !== 'JG-TEST-2026') fail(`prize code missing: ${code}`);
 else console.log(`Prize screen OK, code ${code}, QR ${(await page.$('#prize .prize-qr svg')) ? 'rendered' : 'MISSING'}`);
 if (!(await page.$('#prize .prize-qr svg'))) fail('QR missing');
 const bolt = await page.$eval('#prize .prize-card-bolt .prize-code', (e) => e.textContent).catch(() => null);
-if (bolt !== 'BOLTTEST300') fail(`Bolt promo code missing: ${bolt}`);
-else console.log(`Bolt promo card OK: ${bolt}`);
+const boltLink = await page.$eval('#prize .prize-card-bolt a', (e) => e.href).catch(() => null);
+if (UNIQUE) {
+  if (bolt !== 'BOLTTEST300') fail(`Bolt promo code missing: ${bolt}`);
+  else console.log(`Bolt promo card OK: ${bolt}`);
+} else if (bolt !== PRIZE.bolt.code || !boltLink || !boltLink.startsWith('https://boltfood.sng.link/')) {
+  fail(`Bolt offer card wrong: code ${bolt}, link ${boltLink}`);
+} else console.log(`Bolt offer card OK: ${bolt} + link`);
 if (!mock.events.includes('visit') || !mock.events.includes('play') || !mock.events.includes('finish')) fail(`analytics events missing: ${mock.events}`);
 await page.screenshot({ path: process.env.SHOT || '/dev/null' }).catch(() => {});
 if (process.env.SHOT2) await page.$eval('#prize .prize-card-bolt', (e) => e.scrollIntoView({ block: 'center' })).then(() => page.screenshot({ path: process.env.SHOT2 })).catch(() => {});

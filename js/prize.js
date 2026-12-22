@@ -92,6 +92,30 @@ function boltCard(b) {
   );
 }
 
+// Загальні пропозиції Bolt Food (PRIZE.bolt): посилання на святкове меню і код для нових користувачів.
+function boltOfferCard(o) {
+  const parts = [el('div', { class: 'prize-label' }, t('boltTitle')), el('p', {}, t('boltMenu'))];
+  if (o.code) {
+    const copy = el('button', { type: 'button', class: 'btn btn-small' }, t('copy'));
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(o.code);
+        copy.textContent = t('copied');
+        track('bolt_code_copied', {});
+      } catch {
+        copy.remove();
+      }
+    };
+    parts.push(el('p', { class: 'prize-small' }, t('boltNew')), el('div', { class: 'prize-code' }, o.code), copy);
+  }
+  if (o.url) {
+    const link = el('a', { class: 'btn btn-big', href: o.url, target: '_blank', rel: 'noopener' }, t('boltOpen'));
+    link.onclick = () => track('bolt_link_opened', {});
+    parts.push(link);
+  }
+  return el('div', { class: 'prize-card prize-card-bolt' }, ...parts);
+}
+
 async function showCode(container, c, note) {
   container.replaceChildren();
   if (note) container.append(el('p', { class: 'prize-note' }, note));
@@ -101,6 +125,7 @@ async function showCode(container, c, note) {
   // правила стосуються нашого коду, тому стоять одразу під ним, до картки Bolt
   container.append(el('p', { class: 'prize-small' }, t('codeRules')));
   if (bolt) container.append(boltCard(bolt));
+  else if (PRIZE.bolt && (PRIZE.bolt.code || PRIZE.bolt.url)) container.append(boltOfferCard(PRIZE.bolt));
 }
 
 // ---------- Вхід за телефоном ----------
