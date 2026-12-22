@@ -1,6 +1,7 @@
 // Екран перемоги і "Мій код".
 //
-// Порядок: сервер перевіряє забіг і рахує бали → гравець входить за номером телефону (SMS-код)
+// Зараз PRIZE.ownCodes = false: усім показуємо один загальний код Bolt Food.
+// З ownCodes = true порядок такий: сервер перевіряє забіг і рахує бали → гравець входить за номером телефону (SMS-код)
 // → сервер видає особистий одноразовий код. Якщо в людини вже є кращий активний код —
 // новий не видається, показуємо той, що діє (правило "діє кращий").
 import { t } from './i18n.js';
@@ -8,6 +9,7 @@ import { store } from './storage.js';
 import { api, normalizePhone, ApiError } from './api.js';
 import { track } from './analytics.js';
 import { PRIZE } from './config.js';
+import { runPoints } from './score.js';
 
 function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
@@ -73,7 +75,7 @@ async function codeCard(c) {
 
 // Загальні пропозиції Bolt Food (PRIZE.bolt): посилання на святкове меню і код для нових користувачів.
 function boltOfferCard(o) {
-  const parts = [el('div', { class: 'prize-label' }, t('boltTitle')), el('p', {}, t('boltMenu'))];
+  const parts = [];
   if (o.code) {
     const copy = el('button', { type: 'button', class: 'btn btn-small' }, t('copy'));
     copy.onclick = async () => {
@@ -85,8 +87,9 @@ function boltOfferCard(o) {
         copy.remove();
       }
     };
-    parts.push(el('p', { class: 'prize-small' }, t('boltNew')), el('div', { class: 'prize-code' }, o.code), copy);
+    parts.push(el('div', { class: 'prize-label' }, t('boltTitle')), el('div', { class: 'prize-code' }, o.code), el('p', {}, t('boltNew')), copy);
   }
+  parts.push(el('p', { class: 'prize-small' }, t('boltMenu')));
   if (o.url) {
     const link = el('a', { class: 'btn btn-big', href: o.url, target: '_blank', rel: 'noopener' }, t('boltOpen'));
     link.onclick = () => track('bolt_link_opened', {});
@@ -201,10 +204,28 @@ function claimFlow(container, pending) {
   else phoneStep(container, () => claimStep(container, pending));
 }
 
+// Єдиний код акції (BOLT1K) однаковий для всіх, тому не чекаємо сервера і не просимо телефон.
+// Забіг усе одно надсилаємо — для статистики.
+function renderSharedCode(container, run, head) {
+  if (run?.over) {
+    container.replaceChildren(el('p', { class: 'prize-msg' }, t('errCampaignOver')));
+    return;
+  }
+  const levels = (run?.results || []).map((r) => ({ lv: r.lv, ticks: r.ticks, coins: r.c }));
+  head.textContent = t('winPoints', { p: runPoints(levels) });
+  container.replaceChildren(boltOfferCard(PRIZE.bolt));
+  store.set('won', true);
+  if (run?.id) api.finishRun(run).catch(() => {});
+}
+
 // ---------- Екран перемоги ----------
 export async function renderWin(container, run) {
   const head = document.getElementById('win-points');
   head.textContent = '';
+  if (!PRIZE.ownCodes) {
+    renderSharedCode(container, run, head);
+    return;
+  }
   container.replaceChildren(el('p', { class: 'prize-msg' }, t('checking')));
 
   // Забіг уже перевірено раніше (перезавантажили сторінку) — одразу до коду.
@@ -243,6 +264,10 @@ export async function renderWin(container, run) {
 
 // ---------- "Мій код" з меню ----------
 export async function renderMyCode(container) {
+  if (!PRIZE.ownCodes) {
+    container.replaceChildren(boltOfferCard(PRIZE.bolt));
+    return;
+  }
   container.replaceChildren(el('p', { class: 'prize-msg' }, t('checking')));
   const pending = store.get('pendingClaim', null);
   try {

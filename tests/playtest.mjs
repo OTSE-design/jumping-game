@@ -61,11 +61,14 @@ const mock = { runs: new Map(), finish: null, claims: 0, events: [], news: [] };
 const NEWS = process.env.NEWS_OPTIN === '1';
 // CAMPAIGN_OVER=1 — акція скінчилась: сервер не відкриває забіг, гра має сказати саме це
 const OVER = process.env.CAMPAIGN_OVER === '1';
-if (NEWS) {
+// OWN_CODES=1 — повернути власні коди (телефон, SMS, QR); без нього — один загальний код BOLT1K
+const OWN = NEWS || process.env.OWN_CODES === '1';
+if (OWN) {
   await page.route('**/js/config.js', async (route) => {
     const res = await route.fetch();
-    const src = (await res.text()).replace('newsOptIn: false', 'newsOptIn: true');
-    if (!src.includes('newsOptIn: true')) throw new Error('newsOptIn flag not found in config.js');
+    let src = (await res.text()).replace('ownCodes: false', 'ownCodes: true');
+    if (NEWS) src = src.replace('newsOptIn: false', 'newsOptIn: true');
+    if (!src.includes('ownCodes: true') || (NEWS && !src.includes('newsOptIn: true'))) throw new Error('flag not found in config.js');
     return route.fulfill({ response: res, body: src });
   });
 }
@@ -204,7 +207,8 @@ if (OVER) {
   console.log(failed ? '\nPLAYTEST FAILED' : '\nPLAYTEST PASSED');
   process.exit(failed ? 1 : 0);
 }
-await page.waitForSelector('#prize input[type=tel]', { timeout: 10000 }).catch(() => {});
+await page.waitForSelector(OWN ? '#prize input[type=tel]' : '#prize .prize-card-bolt', { timeout: 10000 }).catch(() => {});
+for (let i = 0; i < 50 && !mock.finish; i++) await page.waitForTimeout(100);
 if (!mock.finish || mock.finish.error) fail(`server replay rejected the browser recording: ${mock.finish?.error}`);
 else {
   const r = mock.finish;
@@ -214,6 +218,7 @@ else {
   if (!shown.includes(String(r.points))) fail(`win screen shows "${shown}", expected ${r.points} points`);
 }
 
+if (OWN) {
 // Галочка розсилки: вимкнена в config — її немає; увімкнена — не позначена, доки гравець не обере
 const optin = await page.$('#prize .prize-optin input');
 if (!NEWS && optin) fail('newsletter checkbox is shown while PRIZE.newsOptIn is false');
@@ -239,6 +244,13 @@ const code = await page.waitForSelector('#prize .prize-code', { timeout: 5000 })
 if (code !== 'JG-TEST-2026') fail(`prize code missing: ${code}`);
 else console.log(`Prize screen OK, code ${code}, QR ${(await page.$('#prize .prize-qr svg')) ? 'rendered' : 'MISSING'}`);
 if (!(await page.$('#prize .prize-qr svg'))) fail('QR missing');
+  if (mock.news.some((n) => n !== (NEWS ? true : undefined))) fail(`claim news flag wrong: ${JSON.stringify(mock.news)}`);
+} else {
+  if (await page.$('#prize input')) fail('phone form is shown while PRIZE.ownCodes is false');
+  if (await page.$('#prize .prize-qr')) fail('own code QR is shown while PRIZE.ownCodes is false');
+  if (mock.claims) fail('claim was called while PRIZE.ownCodes is false');
+  if (/500|знижка \d/.test(await page.textContent('#screen-menu') + await page.textContent('#screen-win'))) fail('old discount is still promised');
+}
 const bolt = await page.$eval('#prize .prize-card-bolt .prize-code', (e) => e.textContent).catch(() => null);
 const boltLink = await page.$eval('#prize .prize-card-bolt a', (e) => e.href).catch(() => null);
 if (bolt !== PRIZE.bolt.code || !boltLink || !boltLink.startsWith('https://boltfood.sng.link/')) {

@@ -1,4 +1,4 @@
-import { CONFIG as C, LEVELS, SPRITES, COLORS } from './config.js';
+import { CONFIG as C, LEVELS, SPRITES, COLORS, PRIZE } from './config.js';
 import { createSim, begin, step, progress, createRecorder, record, finishRecord, VIEW_H_MIN, VIEW_H_MAX } from './sim.js';
 import { levelPoints, runPoints, SCORE } from './score.js';
 import { drawPlatform, drawCoin, drawBackground, setArtImage } from './art.js';
@@ -458,7 +458,9 @@ function goMenu() {
 
 function syncMenu() {
   $('btn-play').textContent = run && run.next > 0 ? t('continueRun', { n: run.next + 1 }) : t('play');
-  $('btn-mycode').hidden = !api.hasSession() && !store.get('pendingClaim', null);
+  $('btn-mycode').hidden = PRIZE.ownCodes
+    ? !api.hasSession() && !store.get('pendingClaim', null)
+    : !store.get('won', false);
 }
 
 function syncSoundButton() {
