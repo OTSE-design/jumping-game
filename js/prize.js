@@ -8,7 +8,7 @@ import { store } from './storage.js';
 import { api, normalizePhone, ApiError } from './api.js';
 import { track } from './analytics.js';
 import { PRIZE } from './config.js';
-import { TIERS } from './score.js';
+import { TIERS, bestAvailable } from './score.js';
 
 function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
@@ -209,6 +209,12 @@ async function claimStep(container, pending) {
   }
 }
 
+// Коду за цей результат немає: або скінчились усі, або лише цей розмір. Телефон не просимо.
+function showSoldOut(container, earned, amounts) {
+  const next = TIERS.find((x) => x.amount > earned && amounts.includes(x.amount));
+  showShared(container, next ? t('tierGone', { w: earned, a: next.amount, p: next.points }) : t('noCodesLeft'));
+}
+
 // Приз видно до введення номера: людина сама вирішує, забрати зараз чи зіграти ще.
 function offerStep(container, pending) {
   const top = TIERS[TIERS.length - 1].amount;
@@ -253,8 +259,10 @@ export async function renderWin(container, run) {
   const saved = store.get('pendingClaim', null);
   const mine = { id: run.id, token: run.token, points: res.points, amount: res.prize };
   const best = saved && saved.amount >= mine.amount ? saved : mine;
-  if (!mine.amount) {
-    showShared(container, t('noCodesLeft')); // вільних кодів немає — телефон не просимо
+  if (saved) best.amount = bestAvailable(res.amounts, best.amount); // відкладений приз міг закінчитись
+  if (!best.amount) {
+    store.set('pendingClaim', null);
+    showSoldOut(container, res.amount, res.amounts);
     return;
   }
   store.set('pendingClaim', best);
@@ -266,11 +274,24 @@ export async function renderMyCode(container) {
   container.replaceChildren(el('p', { class: 'prize-msg' }, t('checking')));
   const pending = store.get('pendingClaim', null);
   try {
+    if (pending) {
+      const { over, amounts } = await api.status();
+      const earned = pending.amount;
+      pending.amount = over ? 0 : bestAvailable(amounts, earned);
+      if (!pending.amount && !api.hasSession()) {
+        // телефон уже нічого не дасть — не просимо
+        store.set('pendingClaim', null);
+        if (over) put(container, el('p', { class: 'prize-msg' }, t('errCampaignOver')));
+        else showSoldOut(container, earned, amounts);
+        return;
+      }
+      if (!pending.amount) store.set('pendingClaim', null);
+    }
     const r = await api.myCode();
     if (r && r.code) {
       store.set('pendingClaim', null); // код на номер уже є, другого не буде
       showCode(container, r);
-    } else if (pending) {
+    } else if (pending?.amount) {
       offerStep(container, pending);
     } else {
       put(container, el('p', {}, t('noActiveCode')));

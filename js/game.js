@@ -449,7 +449,21 @@ function renderLevelButtons() {
   });
 }
 
+// Чесно в меню: чи є ще коди. Без зв'язку або при помилці лишається звичайний підпис.
+let statusAt = 0;
+async function refreshStatus() {
+  if (Date.now() - statusAt < 60000) return;
+  statusAt = Date.now();
+  try {
+    const { over, amounts } = await api.status();
+    document.querySelector('#screen-menu .sub').textContent = t(over ? 'menuOver' : amounts.length ? 'subtitle' : 'menuSoldOut');
+  } catch {
+    statusAt = 0;
+  }
+}
+
 function goMenu() {
+  refreshStatus();
   state = 'menu';
   pointers.clear();
   syncMenu();
@@ -515,6 +529,7 @@ resize();
 resetLevel(0); // щоб за меню було видно рівень
 syncMenu();
 showScreen('menu');
+refreshStatus();
 track('game_open', sourceParams());
 requestAnimationFrame(frame);
 

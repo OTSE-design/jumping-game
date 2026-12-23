@@ -70,7 +70,9 @@ if (NEWS) {
   });
 }
 // NO_CODES=1 — унікальні коди скінчились: телефон не просимо, показуємо BOLT1K
-const EMPTY = process.env.NO_CODES === '1';
+// AMOUNTS=200 — лишились коди тільки цих сум (через кому)
+const AMOUNTS = process.env.NO_CODES === '1' ? [] : (process.env.AMOUNTS || '100,150,200').split(',').map(Number);
+const EMPTY = !AMOUNTS.some((a) => a <= 150); // бот набирає 300–399 балів → 150 ₴
 await page.route(BACKEND.url + '/**', async (route) => {
   const req = route.request();
   const url = new URL(req.url());
@@ -92,6 +94,7 @@ await page.route(BACKEND.url + '/**', async (route) => {
       mock.runs.set(id, { token: 'tok-' + id });
       return reply(200, { run_id: id, token: 'tok-' + id });
     }
+    if (body.action === 'status') return reply(200, { over: OVER, amounts: AMOUNTS });
     if (body.action === 'finish') {
       const run = mock.runs.get(body.run_id);
       if (!run || run.token !== body.token) return reply(404, { error: 'run_missing' });
@@ -104,7 +107,7 @@ await page.route(BACKEND.url + '/**', async (route) => {
         });
         const points = runPoints(results);
         mock.finish = { results, points, amount: amountFor(points) };
-        return reply(200, { points, amount: amountFor(points), prize: EMPTY ? 0 : amountFor(points), levels: results });
+        return reply(200, { points, amount: amountFor(points), prize: Math.max(0, ...AMOUNTS.filter((a) => a <= amountFor(points))), amounts: AMOUNTS, levels: results });
       } catch (e) {
         mock.finish = { error: e.message };
         return reply(422, { error: 'run_rejected' });
@@ -128,6 +131,13 @@ page.on('response', async (r) => {
 });
 
 await page.goto(`${base}/?debug&speed=${SPEED}`, { waitUntil: 'networkidle' });
+{
+  const sub = await page.textContent('#screen-menu .sub');
+  const want = OVER ? /завершилась/ : AMOUNTS.length ? /отримай промокод/ : /розібрали.*без реєстрації/;
+  if (!want.test(sub)) fail(`menu says "${sub}"`);
+  else console.log(`Menu: ${sub}`);
+  if (process.env.SHOT_MENU) await page.screenshot({ path: process.env.SHOT_MENU });
+}
 console.log(`Payload: ${(bytes / 1024).toFixed(1)} KB (uncompressed)`);
 if (bytes > 200 * 1024) fail('payload over 200 KB');
 
@@ -254,9 +264,20 @@ if (await page.evaluate(() => localStorage.length && JSON.stringify(localStorage
 } else {
   if (await page.$('#prize input')) fail('phone is requested although no codes are left');
   if (mock.claims) fail('claim was called although no codes are left');
+  const said = await page.textContent('#prize .prize-msg');
+  if (AMOUNTS.length ? !/ще є на 200 ₴ — набери від 400/.test(said) : !/вже розібрали/.test(said)) fail(`sold-out text: "${said}"`);
+  // відкладений приз + «Мій код»: кодів уже немає — телефон не просимо
+  await page.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.endsWith('device')).replace(/device$/, 'pendingClaim');
+    localStorage.setItem(k, JSON.stringify({ id: 'x', token: 'y', points: 350, amount: 150 }));
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.click('#btn-mycode');
+  await page.waitForSelector('#mycode .prize-card-bolt', { timeout: 5000 }).catch(() => fail('my code: no shared card'));
+  if (await page.$('#mycode input')) fail('my code: phone requested although no codes are left');
 }
-const bolt = await page.$eval('#prize .prize-card-bolt .prize-code', (e) => e.textContent).catch(() => null);
-const boltLink = await page.$eval('#prize a.btn-big', (e) => e.href).catch(() => null);
+const bolt = await page.$eval('#prize .prize-card-bolt .prize-code, #mycode .prize-card-bolt .prize-code', (e) => e.textContent).catch(() => null);
+const boltLink = await page.$eval('#prize a.btn-big, #mycode a.btn-big', (e) => e.href).catch(() => null);
 if (bolt !== PRIZE.bolt.code || !boltLink || !boltLink.startsWith('https://boltfood.sng.link/')) {
   fail(`Bolt offer card wrong: code ${bolt}, link ${boltLink}`);
 } else console.log(`Bolt offer card OK: ${bolt} + link`);

@@ -107,6 +107,10 @@ export const api = {
   startRun() {
     return request('/functions/v1/game', { body: { action: 'start', device, source: sourceTag() } });
   },
+  // { over, amounts: [100, 150, 200] } — на які суми ще є коди
+  status() {
+    return request('/functions/v1/game', { body: { action: 'status' } });
+  },
   finishRun(run) {
     return request('/functions/v1/game', {
       body: { action: 'finish', run_id: run.id, token: run.token, attempts: run.results },

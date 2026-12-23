@@ -4,6 +4,7 @@
 //   finish — ПЕРЕПРОГРАЄ записані натискання тим самим кодом, що й гра (sim.js), сам рахує бали.
 //            Підробити бали неможливо: бали = результат перепрогравання, а не число від браузера.
 //   claim  — (потрібен вхід за SMS) видає унікальний код Bolt Food: один на номер за всю акцію
+//   status — чи триває акція і на які суми ще є коди (для меню)
 //   me     — (потрібен вхід) уже виданий код
 import { cors, json, fail, rpc, currentUser, sha256, clientIp, ERROR_STATUS } from '../_shared/util.ts';
 import { replay } from '../_shared/game/sim.js';
@@ -74,8 +75,9 @@ async function finish(body: Record<string, unknown>) {
   });
   if (r && !r.error) {
     // prize — на яку суму ще є вільні коди (0 = скінчились, тоді гра не просить телефон)
-    const prize = await rpc('bolt_best_amount', { p_amount: r.amount });
-    return json({ ...r, prize, levels: results });
+    const { amounts } = await rpc('game_status', {});
+    const prize = Math.max(0, ...(amounts as number[]).filter((a) => a <= r.amount));
+    return json({ ...r, prize, amounts, levels: results });
   }
   return rpcResult(r);
 }
@@ -126,6 +128,7 @@ Deno.serve(async (req) => {
       case 'finish': return await finish(body);
       case 'claim': return await claim(body, req);
       case 'me': return await me(req);
+      case 'status': return json(await rpc('game_status', {}));
       default: return fail('unknown_action', 400);
     }
   } catch (e) {

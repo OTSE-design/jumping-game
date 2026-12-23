@@ -48,6 +48,11 @@ export function runPoints(levels) {
   return Math.min(total, MAX_POINTS);
 }
 
+// Найбільший приз, не більший за зароблений, серед сум, на які ще є коди (0 = немає).
+export function bestAvailable(amounts, earned) {
+  return Math.max(0, ...amounts.filter((a) => a <= earned));
+}
+
 export function amountFor(points) {
   let amount = 0;
   for (const t of TIERS) if (points >= t.points) amount = t.amount;
