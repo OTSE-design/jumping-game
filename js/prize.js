@@ -177,7 +177,8 @@ function otpStep(container, phone, onDone) {
       busy(btn, false);
     }
   };
-  container.append(form, msg);
+  // TurboSMS інколи тримає SMS у черзі до 5 хвилин, а повторний запит скасовує попередній код
+  container.append(form, msg, el('p', { class: 'prize-small' }, t('otpWait')));
   input.focus();
 }
 

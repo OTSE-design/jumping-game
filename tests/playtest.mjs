@@ -238,6 +238,8 @@ if (NEWS) {
 await page.fill('#prize input[type=tel]', '+380 00 000 00 01');
 await page.click('#prize button[type=submit]');
 await page.waitForSelector('#prize input[autocomplete=one-time-code]', { timeout: 5000 });
+if (!/до 5 хвилин/.test(await page.textContent('#prize'))) fail('no hint about the SMS delay');
+if (process.env.SHOT_OTP) await page.screenshot({ path: process.env.SHOT_OTP });
 await page.fill('#prize input[autocomplete=one-time-code]', '000000');
 await page.click('#prize button[type=submit]');
 await page.waitForFunction(() => /код|code/i.test(document.querySelector('#prize .prize-msg')?.textContent || ''), null, { timeout: 5000 });
