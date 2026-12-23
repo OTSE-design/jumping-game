@@ -32,3 +32,4 @@
 2026-12-23 unique Bolt codes (branch, not published): none logged — no user corrections; db test failure was leftover state from an earlier test case, fixed
 2026-12-23 publish unique Bolt codes: none logged — no user corrections; own check script exited before the prize appeared, rerun confirmed
 2026-12-23 bot share hint: none logged — one-off UX request; own regex escaping slip caught by the test before commit
+2026-12-23 sms not arriving: none logged — cause still open (needs delivery status); send-sms now logs delivery and rejects per-recipient errors
