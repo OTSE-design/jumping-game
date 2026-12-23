@@ -119,6 +119,7 @@ await q(`update settings set max_starts_per_ip_hour = 2`);
 await one(`select start_run('d', 's', 'ip9')`);
 await one(`select start_run('d', 's', 'ip9')`);
 assert.equal((await one(`select start_run('d', 's', 'ip9')`)).error, 'too_many');
+await q(`update settings set max_starts_per_ip_hour = 120`);
 
 // 13. воронка рахується
 await q(`insert into events (name, device, source) values ('visit', 'a', 'instagram'), ('visit', 'a', 'instagram'), ('visit', 'b', 'direct')`);
@@ -127,18 +128,33 @@ assert.equal(fun.length, 3);
 assert.equal(fun[0].visitors, 2);
 assert.ok(fun[0].codes >= 4);
 
-// 15. промокоди Bolt: порожня таблиця — нічого; потім один код на людину, за сумою
+// 15. коди Bolt: за сумою, один на номер, менший розмір коли більший скінчився
 const [u3] = await q(`insert into auth.users (phone) values ('380931112233') returning id`);
 const [u4] = await q(`insert into auth.users (phone) values ('380631112233') returning id`);
-assert.equal(await one(`select bolt_code_for($1, 300)`, [u3.id]), null, 'без кодів Bolt — нічого');
-await q(`insert into bolt_codes (code, amount) values ('B100', 100), ('B300A', 300), ('B300B', 300), ('BANY', null)`);
-const b1 = await one(`select bolt_code_for($1, 300)`, [u3.id]);
-assert.equal(b1.code, 'B300A', 'код потрібної суми, а не універсальний');
-assert.equal((await one(`select bolt_code_for($1, 300)`, [u3.id])).code, 'B300A', 'повторно — той самий');
-assert.equal((await one(`select bolt_code_for($1, 500)`, [u3.id])).code, 'B300A', 'ліміт 1 на людину: показуємо виданий');
-assert.equal((await one(`select bolt_code_for($1, 500)`, [u4.id])).code, 'BANY', 'нема коду на 500 — універсальний');
+const [u5] = await q(`insert into auth.users (phone) values ('380661112233') returning id`);
+const bolt = (run, user) => one(`select claim_bolt_code($1, $2, $3)`, [run.run_id, run.token, user.id]);
+const w = await wonRun(200);
+assert.equal(await one(`select bolt_best_amount(200)`), 0, 'кодів ще немає');
+assert.equal((await bolt(w, u3)).error, 'no_codes');
+await q(`insert into bolt_codes (code, amount) values ('B100', 100), ('B150', 150), ('B200', 200)`);
+assert.equal(await one(`select bolt_best_amount(150)`), 150);
+assert.equal((await one(`select claim_bolt_code($1, 'bad', $2)`, [w.run_id, u3.id])).error, 'run_missing', 'чужий токен');
+const b1 = await bolt(w, u3);
+assert.deepEqual([b1.code, b1.amount, b1.already], ['B200', 200, false]);
+assert.deepEqual(await bolt(await wonRun(200), u3), { code: 'B200', amount: 200, already: true }, 'другого коду на номер немає');
+assert.equal((await one(`select my_bolt_code($1)`, [u3.id])).code, 'B200');
+assert.equal((await bolt(w, u4)).error, 'run_missing', 'той самий забіг не дає коду іншому');
+assert.equal(await one(`select bolt_best_amount(200)`), 150);
+assert.equal((await bolt(await wonRun(100), u4)).code, 'B100', 'за малий результат — малий приз, а не 150');
+{
+  const [ux] = await q(`insert into auth.users (phone) values ('380681112233') returning id`);
+  assert.equal((await bolt(await wonRun(200), ux)).code, 'B150', 'коли 200 скінчились — 150');
+  await q(`update runs set user_id = null where user_id = $1`, [ux.id]);
+  await q(`delete from auth.users where id = $1`, [ux.id]);
+}
+assert.equal((await bolt(await wonRun(200), u5)).error, 'no_codes', 'код видаленої людини не видається вдруге');
 const stock = await one(`select bolt_stock()`);
-assert.equal(stock.find((x) => x.amount === 300).free, 1);
+assert.deepEqual(stock.map((x) => [x.amount, x.free, x.issued]), [[100, 0, 1], [150, 0, 1], [200, 0, 1]]);
 
 // 16. згода на розсилку: поки вимкнено в settings — нічого не зберігається
 assert.equal(await one(`select save_news_consent($1, '380931112233')`, [u3.id]), false, 'вимкнено — не пишемо');
@@ -152,7 +168,7 @@ await q(`update settings set news_optin_enabled = false`);
 // 14. браузер (anon) може лише додати подію, але нічого не прочитати і не викликати
 await db.exec(`set role anon`);
 await db.exec(`insert into events (name, device) values ('play', 'x')`);
-for (const sql of [`select * from events`, `select * from codes`, `select * from runs`, `select start_run('a','b','c')`, `select my_code(gen_random_uuid())`, `select * from bolt_codes`, `select bolt_code_for(gen_random_uuid(), 100)`, `select * from news_consent`, `select save_news_consent(gen_random_uuid(), '1')`]) {
+for (const sql of [`select * from events`, `select * from codes`, `select * from runs`, `select start_run('a','b','c')`, `select my_code(gen_random_uuid())`, `select * from bolt_codes`, `select claim_bolt_code(gen_random_uuid(), 'x', gen_random_uuid())`, `select bolt_best_amount(200)`, `select * from news_consent`, `select save_news_consent(gen_random_uuid(), '1')`]) {
   await assert.rejects(db.query(sql), /permission denied/, sql);
 }
 await assert.rejects(db.query(`insert into events (name) values ('hack')`), /violates check/);

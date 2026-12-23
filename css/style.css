@@ -339,9 +339,8 @@ p { margin: 0 0 6px; font-size: 18px; line-height: 1.3; color: var(--ink-soft); 
 [hidden] { display: none !important; }
 .points-big { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .prize-amount { font-size: clamp(40px, 13vw, 56px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
-.prize-qr { width: 132px; height: 132px; margin: 4px auto 8px; }
-.prize-qr svg { width: 100%; height: 100%; display: block; }
-.prize-qr svg rect[fill="#ffffff"], .prize-qr svg rect[fill="white"] { fill: var(--paper); }
+.prize-offer { font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; }
+.prize-card .btn-small { margin: 4px auto 8px; }
 .prize-how { font-weight: 500; }
 .prize-small { font-size: 14px; color: var(--ink-soft); }
 .prize-small a, .legal a { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }

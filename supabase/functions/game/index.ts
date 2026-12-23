@@ -3,8 +3,8 @@
 //   start  — записує час старту забігу, повертає run_id і секретний token
 //   finish — ПЕРЕПРОГРАЄ записані натискання тим самим кодом, що й гра (sim.js), сам рахує бали.
 //            Підробити бали неможливо: бали = результат перепрогравання, а не число від браузера.
-//   claim  — (потрібен вхід за SMS) видає особистий код; правило "діє кращий"
-//   me     — (потрібен вхід) поточний активний код
+//   claim  — (потрібен вхід за SMS) видає унікальний код Bolt Food: один на номер за всю акцію
+//   me     — (потрібен вхід) уже виданий код
 import { cors, json, fail, rpc, currentUser, sha256, clientIp, ERROR_STATUS } from '../_shared/util.ts';
 import { replay } from '../_shared/game/sim.js';
 import { runPoints, amountFor } from '../_shared/game/score.js';
@@ -72,7 +72,11 @@ async function finish(body: Record<string, unknown>) {
     p_attempts: stored,
     p_reject: reject,
   });
-  if (r && !r.error) return json({ ...r, levels: results });
+  if (r && !r.error) {
+    // prize — на яку суму ще є вільні коди (0 = скінчились, тоді гра не просить телефон)
+    const prize = await rpc('bolt_best_amount', { p_amount: r.amount });
+    return json({ ...r, prize, levels: results });
+  }
   return rpcResult(r);
 }
 
@@ -81,11 +85,10 @@ async function claim(body: Record<string, unknown>, req: Request) {
   if (!user) return fail('no_session', 401);
   if (!user.phone || !user.phone_confirmed_at) return fail('phone_not_verified', 403);
   if (!UUID.test(String(body.run_id ?? ''))) return fail('run_missing', 404);
-  const r = await rpc('claim_code', {
+  const r = await rpc('claim_bolt_code', {
     p_run: String(body.run_id ?? ''),
     p_token: String(body.token ?? ''),
     p_user: user.id,
-    p_phone: user.phone,
   });
   if (r && !r.error && r.code) {
     if (body.news === true) await newsConsent(user.id, user.phone);
@@ -107,7 +110,7 @@ async function newsConsent(userId: string, phone: string) {
 async function me(req: Request) {
   const user = await currentUser(req);
   if (!user) return fail('no_session', 401);
-  const r = await rpc('my_code', { p_user: user.id });
+  const r = await rpc('my_bolt_code', { p_user: user.id });
   return json(r);
 }
 

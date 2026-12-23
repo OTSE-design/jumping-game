@@ -1,15 +1,14 @@
 // Екран перемоги і "Мій код".
 //
-// Зараз PRIZE.ownCodes = false: усім показуємо один загальний код Bolt Food.
-// З ownCodes = true порядок такий: сервер перевіряє забіг і рахує бали → гравець входить за номером телефону (SMS-код)
-// → сервер видає особистий одноразовий код. Якщо в людини вже є кращий активний код —
-// новий не видається, показуємо той, що діє (правило "діє кращий").
+// Сервер перевіряє забіг і рахує бали → гравець бачить свій приз → підтверджує телефон (SMS)
+// → сервер видає унікальний код Bolt Food. Один номер — один код на всю акцію, тому код
+// видаємо лише після натискання: спершу можна зіграти ще й набрати на більший приз.
 import { t } from './i18n.js';
 import { store } from './storage.js';
 import { api, normalizePhone, ApiError } from './api.js';
 import { track } from './analytics.js';
 import { PRIZE } from './config.js';
-import { runPoints } from './score.js';
+import { TIERS } from './score.js';
 
 function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
@@ -36,7 +35,6 @@ function errorText(e) {
     invalid_credentials: 'errOtp',
     sms_send_failed: 'errSms',
     campaign_over: 'errCampaignOver',
-    daily_limit: 'errDailyLimit',
   };
   if (e.status === 429) return t('errTooMany');
   return t(map[e.code] || 'errGeneric');
@@ -51,66 +49,70 @@ const fmtDate = (iso) =>
   new Date(iso).toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'uk-UA', { day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' });
 
 // ---------- Картка коду ----------
-async function codeCard(c) {
-  const card = el('div', { class: 'prize-card' },
+function copyButton(code) {
+  const b = el('button', { type: 'button', class: 'btn btn-small' }, t('copy'));
+  b.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      b.textContent = t('copied');
+      track('bolt_code_copied', {});
+    } catch {
+      b.remove();
+    }
+  };
+  return b;
+}
+
+function boltLink() {
+  if (!PRIZE.bolt?.url) return null;
+  return el('a', { class: 'btn btn-big', href: PRIZE.bolt.url, target: '_blank', rel: 'noopener', onclick: () => track('bolt_link_opened', {}) }, t('boltOpen'));
+}
+
+// унікальний код-приз
+function prizeCard(c) {
+  const tier = TIERS.find((x) => x.amount === c.amount);
+  return el('div', { class: 'prize-card' },
     el('div', { class: 'prize-amount' }, `−${c.amount} ₴`),
     el('div', { class: 'prize-label' }, t('yourCode')),
     el('div', { class: 'prize-code' }, c.code),
+    copyButton(c.code),
+    tier && el('p', { class: 'prize-small' }, t('prizeTerms', { m: tier.minOrder })),
+    el('div', { class: 'prize-date' }, t('validUntil', { d: fmtDate(`${PRIZE.validUntil}T12:00:00Z`) })),
   );
-  const qrBox = el('div', { class: 'prize-qr', 'aria-hidden': 'true' });
-  card.append(qrBox);
-  card.append(el('div', { class: 'prize-date' }, t('validUntil', { d: fmtDate(c.expires_at) })));
-  // QR веде на сторінку персоналу з уже підставленим кодом — бариста сканує камерою телефона.
-  try {
-    const { default: qrcode } = await import('./vendor/qrcode.js');
-    const qr = qrcode(0, 'M');
-    qr.addData(new URL(`staff/#${c.code}`, location.href.split('#')[0].replace(/[^/]*$/, '')).href);
-    qr.make();
-    qrBox.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
-  } catch {
-    qrBox.remove();
-  }
-  return card;
 }
 
-// Загальні пропозиції Bolt Food (PRIZE.bolt): посилання на святкове меню і код для нових користувачів.
-function boltOfferCard(o) {
-  const parts = [];
-  if (o.code) {
-    const copy = el('button', { type: 'button', class: 'btn btn-small' }, t('copy'));
-    copy.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(o.code);
-        copy.textContent = t('copied');
-        track('bolt_code_copied', {});
-      } catch {
-        copy.remove();
-      }
-    };
-    parts.push(el('div', { class: 'prize-label' }, t('boltTitle')), el('div', { class: 'prize-code' }, o.code), el('p', {}, t('boltNew')), copy);
-  }
-  parts.push(el('p', { class: 'prize-small' }, t('boltMenu')));
-  if (o.url) {
-    const link = el('a', { class: 'btn btn-big', href: o.url, target: '_blank', rel: 'noopener' }, t('boltOpen'));
-    link.onclick = () => track('bolt_link_opened', {});
-    parts.push(link);
-  }
-  return el('div', { class: 'prize-card prize-card-bolt' }, ...parts);
+// загальний код Bolt на перше замовлення
+function sharedCard() {
+  const o = PRIZE.bolt;
+  if (!o?.code) return null;
+  return el('div', { class: 'prize-card prize-card-bolt' },
+    el('div', { class: 'prize-label' }, t('boltTitle')),
+    el('div', { class: 'prize-code' }, o.code),
+    el('p', { class: 'prize-small' }, t('boltNew')),
+    copyButton(o.code),
+    el('p', { class: 'prize-small' }, t('boltMenu')),
+  );
 }
 
-async function showCode(container, c, note) {
-  container.replaceChildren();
-  if (note) container.append(el('p', { class: 'prize-note' }, note));
-  container.append(await codeCard(c));
-  container.append(el('p', { class: 'prize-how' }, t('howToUse')));
-  // правила стосуються нашого коду, тому стоять одразу під ним, до картки Bolt
-  container.append(el('p', { class: 'prize-small' }, t('codeRules')));
-  if (PRIZE.bolt && (PRIZE.bolt.code || PRIZE.bolt.url)) container.append(boltOfferCard(PRIZE.bolt));
+const put = (container, ...nodes) => container.replaceChildren(...nodes.filter(Boolean));
+
+function showCode(container, c, note) {
+  put(container,
+    note && el('p', { class: 'prize-note' }, note),
+    prizeCard(c),
+    boltLink(),
+    el('p', { class: 'prize-small' }, t('prizeSave')),
+    sharedCard());
+}
+
+// Унікального коду немає (скінчились або забіг не зарахувався) — лишається загальний.
+function showShared(container, message) {
+  put(container, el('p', { class: 'prize-msg' }, message), sharedCard(), boltLink());
 }
 
 // ---------- Вхід за телефоном ----------
-function phoneStep(container, onDone) {
-  container.replaceChildren();
+function phoneStep(container, onDone, lead = []) {
+  container.replaceChildren(...lead);
   const msg = el('p', { class: 'prize-msg', role: 'status' });
   const input = el('input', {
     type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '+380 __ ___ __ __', 'aria-label': t('phoneLabel'),
@@ -144,7 +146,8 @@ function phoneStep(container, onDone) {
     box.checked = store.get('newsOptIn', false) === true;
     container.append(el('label', { class: 'prize-optin prize-small' }, box, t('newsOptIn')));
   }
-  input.focus();
+  // після гри спершу видно приз, а не клавіатуру
+  if (!lead.length) input.focus();
 }
 
 function otpStep(container, phone, onDone) {
@@ -180,64 +183,58 @@ function otpStep(container, phone, onDone) {
 
 // ---------- Отримання коду ----------
 async function claimStep(container, pending) {
-  container.replaceChildren(el('p', { class: 'prize-msg' }, t('issuing')));
+  put(container, el('p', { class: 'prize-msg' }, t('issuing')));
   try {
     const c = await api.claim(pending, PRIZE.newsOptIn && store.get('newsOptIn', false) === true);
     store.set('pendingClaim', null);
-    track('code_issued', { amount: c.amount, kept: c.kept_better });
-    const note = c.kept_better ? t('keptBetter', { a: c.amount }) : null;
-    await showCode(container, c, note);
+    track('code_issued', { amount: c.amount, already: c.already });
+    const note = c.already ? t('alreadyHave') : c.amount < pending.amount ? t('gotLess', { w: pending.amount, a: c.amount }) : null;
+    showCode(container, c, note);
   } catch (err) {
     if (err.code === 'no_session' || err.status === 401) {
       api.signOut();
       phoneStep(container, () => claimStep(container, pending));
       return;
     }
-    container.replaceChildren(el('p', { class: 'prize-msg' }, errorText(err)));
-    const retry = el('button', { class: 'btn btn-secondary', onclick: () => claimStep(container, pending) }, t('retry'));
-    container.append(retry);
+    if (err.code === 'no_codes') {
+      store.set('pendingClaim', null);
+      showShared(container, t('noCodesLeft'));
+      return;
+    }
+    const dead = ['run_missing', 'run_rejected', 'run_expired', 'campaign_over'].includes(err.code);
+    if (dead) store.set('pendingClaim', null);
+    put(container, el('p', { class: 'prize-msg' }, errorText(err)),
+      !dead && el('button', { class: 'btn btn-secondary', onclick: () => claimStep(container, pending) }, t('retry')));
   }
 }
 
-function claimFlow(container, pending) {
-  if (api.hasSession()) claimStep(container, pending);
-  else phoneStep(container, () => claimStep(container, pending));
-}
-
-// Єдиний код акції (BOLT1K) однаковий для всіх, тому не чекаємо сервера і не просимо телефон.
-// Забіг усе одно надсилаємо — для статистики.
-function renderSharedCode(container, run, head) {
-  if (run?.over) {
-    container.replaceChildren(el('p', { class: 'prize-msg' }, t('errCampaignOver')));
+// Приз видно до введення номера: людина сама вирішує, забрати зараз чи зіграти ще.
+function offerStep(container, pending) {
+  const top = TIERS[TIERS.length - 1].amount;
+  const lead = [
+    el('p', { class: 'prize-offer' }, t('prizeOffer', { a: pending.amount })),
+    el('p', { class: 'prize-small' }, t('prizeOnce') + (pending.amount < top ? ' ' + t('prizeMore', { a: top }) : '')),
+  ];
+  const claim = () => claimStep(container, pending);
+  if (!api.hasSession()) {
+    phoneStep(container, claim, lead);
     return;
   }
-  const levels = (run?.results || []).map((r) => ({ lv: r.lv, ticks: r.ticks, coins: r.c }));
-  head.textContent = t('winPoints', { p: runPoints(levels) });
-  container.replaceChildren(boltOfferCard(PRIZE.bolt));
-  store.set('won', true);
-  if (run?.id) api.finishRun(run).catch(() => {});
+  container.replaceChildren(...lead, el('button', { class: 'btn btn-big', onclick: claim }, t('claimNow')));
 }
 
 // ---------- Екран перемоги ----------
 export async function renderWin(container, run) {
   const head = document.getElementById('win-points');
   head.textContent = '';
-  if (!PRIZE.ownCodes) {
-    renderSharedCode(container, run, head);
+  put(container, el('p', { class: 'prize-msg' }, t('checking')));
+
+  if (run?.over) {
+    put(container, el('p', { class: 'prize-msg' }, t('errCampaignOver')));
     return;
   }
-  container.replaceChildren(el('p', { class: 'prize-msg' }, t('checking')));
-
-  // Забіг уже перевірено раніше (перезавантажили сторінку) — одразу до коду.
-  const saved = store.get('pendingClaim', null);
-  if (saved && saved.id === run?.id) {
-    head.textContent = t('pointsResult', { p: saved.points, a: saved.amount });
-    claimFlow(container, saved);
-    return;
-  }
-
-  if (!run || !run.id) {
-    container.replaceChildren(el('p', { class: 'prize-msg' }, t(run?.over ? 'errCampaignOver' : 'errNoRunId')));
+  if (!run?.id) {
+    showShared(container, `${t('errNoRunId')} ${t('boltFallback')}`);
     return;
   }
 
@@ -245,41 +242,37 @@ export async function renderWin(container, run) {
   try {
     res = await api.finishRun(run);
   } catch (err) {
-    container.replaceChildren(el('p', { class: 'prize-msg' }, errorText(err)));
-    if (err.code === 'network') {
-      container.append(el('button', { class: 'btn btn-secondary', onclick: () => renderWin(container, run) }, t('retry')));
-    }
+    put(container, el('p', { class: 'prize-msg' }, errorText(err)),
+      err.code === 'network' && el('button', { class: 'btn btn-secondary', onclick: () => renderWin(container, run) }, t('retry')));
     return;
   }
 
-  head.textContent = t('pointsResult', { p: res.points, a: res.amount });
-  if (!res.amount) {
-    container.replaceChildren(el('p', {}, t('noPrize')));
+  head.textContent = t('winPoints', { p: res.points });
+  // найкращий ще не забраний результат: гірша гра його не псує
+  const saved = store.get('pendingClaim', null);
+  const mine = { id: run.id, token: run.token, points: res.points, amount: res.prize };
+  const best = saved && saved.amount >= mine.amount ? saved : mine;
+  if (!mine.amount) {
+    showShared(container, t('noCodesLeft')); // вільних кодів немає — телефон не просимо
     return;
   }
-  const pending = { id: run.id, token: run.token, points: res.points, amount: res.amount };
-  store.set('pendingClaim', pending);
-  claimFlow(container, pending);
+  store.set('pendingClaim', best);
+  offerStep(container, best);
 }
 
 // ---------- "Мій код" з меню ----------
 export async function renderMyCode(container) {
-  if (!PRIZE.ownCodes) {
-    container.replaceChildren(boltOfferCard(PRIZE.bolt));
-    return;
-  }
   container.replaceChildren(el('p', { class: 'prize-msg' }, t('checking')));
   const pending = store.get('pendingClaim', null);
   try {
     const r = await api.myCode();
     if (r && r.code) {
-      await showCode(container, r);
+      store.set('pendingClaim', null); // код на номер уже є, другого не буде
+      showCode(container, r);
+    } else if (pending) {
+      offerStep(container, pending);
     } else {
-      container.replaceChildren(el('p', {}, t('noActiveCode')));
-    }
-    if (pending) {
-      const b = el('button', { class: 'btn btn-big', onclick: () => claimFlow(container, pending) }, t('claimPending', { a: pending.amount }));
-      container.append(b);
+      put(container, el('p', {}, t('noActiveCode')));
     }
   } catch (err) {
     if (err.code === 'no_session' || err.status === 401) {
