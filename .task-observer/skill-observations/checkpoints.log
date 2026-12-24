@@ -37,3 +37,4 @@
 2026-12-23 sold-out handling: none logged — new requirement from the user, no corrections
 2026-12-23 bot: Old New Year removed: none logged — one-off content decision, no corrections
 2026-12-24 bot: Epiphany out, Birthday in: none logged — one-off content decision, no corrections
+2026-12-24 bot moved to client Cloudflare: none logged — user corrections (holidays, stop on game server) were one-off context, first run failed on DNS propagation and passed on rerun
